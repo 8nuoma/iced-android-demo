@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Simplified Chinese labels shown when the app language is Chinese. -->
+    <string name="shortcut_share">分享文本</string>
+    <string name="shortcut_share_long">打开并分享一段文本</string>
+    <string name="shortcut_pip">进入画中画</string>
+    <string name="shortcut_pip_long">以小窗继续运行</string>
+
+    <!-- Home-screen widget hint; the untranslated title falls back to the
+         product name in res/values/strings.xml. -->
+    <string name="widget_hint">点按打开应用</string>
+</resources>

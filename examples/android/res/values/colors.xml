@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Background layer of the adaptive launcher icon. -->
+    <color name="ic_launcher_background">#4F6BED</color>
+
+    <!-- Home-screen widget palette; the layout carries no literal colours. -->
+    <color name="widget_background">#4F6BED</color>
+    <color name="widget_title_text">#FFFFFF</color>
+    <color name="widget_hint_text">#E6FFFFFF</color>
+</resources>

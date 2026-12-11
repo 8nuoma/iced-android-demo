@@ -1,0 +1,49 @@
+[package]
+name = "calculator"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "calculator"
+path = "src/main.rs"
+required-features = ["desktop"]
+
+[features]
+default = []
+desktop = []
+
+[dependencies]
+iced.workspace = true
+iced.default-features = false
+iced.features = [
+    "wgpu",
+    "image",
+    "svg",
+    "canvas",
+    "thread-pool",
+    "fira-sans",
+]
+
+[target.'cfg(target_os = "android")'.dependencies]
+winit.workspace = true
+winit.features = ["android-native-activity"]
+android_logger = "0.14"
+log = "0.4"
+
+[package.metadata.android]
+package = "rs.iced.calculator"
+apk_name = "iced-calculator"
+build_targets = ["aarch64-linux-android", "armv7-linux-androideabi", "x86_64-linux-android"]
+
+[package.metadata.android.signing.release]
+path = "release.keystore"
+keystore_password = "iced-android-demo"
+key_alias = "iced-android-demo"
+key_password = "iced-android-demo"
+
+[lints]
+workspace = true
