@@ -850,38 +850,13 @@ fn load_helper(
         .l()
         .map_err(|error| error.to_string())?;
 
-    let dex = include_bytes!("ime.dex");
-
-    let bytes = env
-        .byte_array_from_slice(dex)
-        .map_err(|error| error.to_string())?;
-
-    let buffer = env
-        .call_static_method(
-            "java/nio/ByteBuffer",
-            "wrap",
-            "([B)Ljava/nio/ByteBuffer;",
-            &[JValue::Object(&bytes)],
-        )
-        .map_err(|error| error.to_string())?
-        .l()
-        .map_err(|error| error.to_string())?;
-
-    let loader = env
-        .new_object(
-            "dalvik/system/InMemoryDexClassLoader",
-            "(Ljava/nio/ByteBuffer;Ljava/lang/ClassLoader;)V",
-            &[JValue::Object(&buffer), JValue::Object(&parent)],
-        )
-        .map_err(|error| error.to_string())?;
-
     let name = env
         .new_string("rs.iced.ime.ImeBridge")
         .map_err(|error| error.to_string())?;
 
     let class = env
         .call_method(
-            &loader,
+            &parent,
             "loadClass",
             "(Ljava/lang/String;)Ljava/lang/Class;",
             &[JValue::Object(&name)],

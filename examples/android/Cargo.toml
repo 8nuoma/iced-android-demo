@@ -80,9 +80,8 @@ scheme = "iceddemo"
 [package.metadata.android.application.activity]
 config_changes = "mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|density|fontScale|layoutDirection|colorMode"
 
-# The input method bridge loads its tiny UI helper with
-# `InMemoryDexClassLoader`, which exists since API 26. Pinning both levels also
-# keeps the package from silently inheriting a different platform jar.
+# API 26 is the floor for the bridges and for the Gradle build; pinning both
+# levels keeps the package from silently inheriting a different platform jar.
 [package.metadata.android.sdk]
 min_sdk_version = 26
 target_sdk_version = 35

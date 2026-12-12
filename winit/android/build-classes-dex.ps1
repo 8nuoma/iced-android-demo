@@ -12,11 +12,9 @@ distribution in `-KotlinHome`; its standard library ships in the same DEX as a
 d8 program input. The expected class set is the union of compiled classes and
 stdlib classes, so a dropped or extra class is still a hard failure.
 
-The three runtime bridges (ImeBridge, SystemUiBridge, PlatformBridge) are not
-compiled here: they ship in winit/src/android/ime.dex and load at runtime through
-InMemoryDexClassLoader. Copying them into classes.dex would give the process two
-unrelated definitions of the same class name under different class loaders, the
-silent contract break this script exists to prevent.
+The runtime bridges are ordinary classes of the application DEX; Gradle builds
+the supported package, and this script keeps the historical cargo-apk path
+buildable for reference.
 
 Every input is pinned and no timestamp is written into the output: a repeated run
 produces identical bytes and therefore the same SHA-256. Runs from any directory;

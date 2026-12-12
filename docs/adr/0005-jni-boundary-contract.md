@@ -9,11 +9,10 @@
 ## Context
 
 The port crosses JNI in both directions with no generated bindings and no shared
-IDL. Class names, method names, field names and JVM signatures are the ABI. Two
-DEX files load differently: the root `classes.dex` ships inside the APK, while
-`ime.dex` is embedded in the Rust binary and loaded in memory
-(`winit/src/android/dex.rs:15`, `:31`). The activity event queue is written on
-the Java main thread and drained on the Rust event-loop thread
+IDL. Class names, method names, field names and JVM signatures are the ABI. All
+bridge classes live in the application DEX and are resolved through the
+activity's class loader. The activity event queue is written on the Java main
+thread and drained on the Rust event-loop thread
 (`winit/android/classes-src/rs/iced/activity/IcedActivity.kt:40-47`).
 
 Without one written contract the same rules were repeated in module comments and
@@ -24,9 +23,9 @@ runtime failures.
 
 Adopt one contract, maintained in `docs/jni-contract.md`:
 
-- **Modules.** `classes.dex` owns the activity, files, notifications, system,
-  accessibility and audio service. `ime.dex` owns `ImeBridge`, `SystemUiBridge`
-  and `PlatformBridge` (all in package `rs.iced.ime`).
+- **Modules.** The application DEX owns the activity, files, notifications,
+  system, accessibility, audio service, `ImeBridge`, `SystemUiBridge` and
+  `PlatformBridge` (the last three in package `rs.iced.ime`).
 - **Threads.** The Java main thread is the only writer of views and Activity
   state; the Rust event-loop thread is the only reader. View mutations are
   posted with `runOnUiThread` (`SystemUiBridge.java:12-31`,

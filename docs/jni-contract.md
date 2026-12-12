@@ -22,18 +22,18 @@ Two DEX files ship, and they are loaded differently:
 | `rs.iced.notify.NotificationBridge`, `ActionReceiver` | `.../notify/*.kt` | `classes.dex` | activity class loader | `notify.rs:58-60` |
 | `rs.iced.system.ConfigurationBridge`, `SystemBridge`, `HingeBridge` | `.../system/*.kt` | `classes.dex` | activity class loader | `configuration.rs:26`, `system.rs:44` |
 | `rs.iced.service.AudioService` | `.../service/AudioService.kt` | `classes.dex` | Service component + static calls | `service.rs:41`, `media.rs:49` |
-| `rs.iced.ime.ImeBridge` | `winit/android/ImeBridge.java` | `ime.dex` | `InMemoryDexClassLoader` from the activity loader (`dex.rs:15`) | `ime.rs:897` |
-| `rs.iced.ime.SystemUiBridge` | `winit/android/SystemUiBridge.java` | `ime.dex` | same | `system_ui.rs:106` |
-| `rs.iced.ime.PlatformBridge` | `winit/android/PlatformBridge.java` | `ime.dex` | same | `platform.rs:100` |
+| `rs.iced.ime.ImeBridge` | `.../ime/ImeBridge.java` | `classes.dex` | application class loader (`dex.rs`) | `ime.rs` |
+| `rs.iced.ime.SystemUiBridge` | `.../ime/SystemUiBridge.java` | `classes.dex` | application class loader (`dex.rs`) | `system_ui.rs` |
+| `rs.iced.ime.PlatformBridge` | `.../ime/PlatformBridge.java` | `classes.dex` | application class loader (`dex.rs`) | `platform.rs` |
 
-`ime.dex` contains exactly those three top-level classes and no inner or
-anonymous classes; `build-ime-dex.ps1` passes an explicit input list and fails
-on any unlisted class file. All three live in `rs.iced.ime` even though their
-names name different concerns.
+Every bridge is a normal class of the application DEX; Gradle compiles the
+sources under `winit/android/classes-src` once and the loader resolves them by
+name. All three `rs.iced.ime` classes keep that package even though their names
+name different concerns.
 
 All classes are resolved through the activity's class loader, never through
 `FindClass` on the native thread: a native thread does not see the application
-class loader (`accessibility.rs:17-19`, `dex.rs:23`).
+class loader (for example `accessibility.rs` and `dex.rs`).
 
 ## 2. Thread ownership
 
