@@ -6,3 +6,4 @@ traces/
 *.keystore
 *.jks
 .tmp/
+.gradle/

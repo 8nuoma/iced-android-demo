@@ -15,53 +15,67 @@ A minimal counter app that runs on desktop and Android.
   static.rust-lang.org and installs it into the active toolchain.
 
 - Android SDK and NDK, with `ANDROID_HOME` and `ANDROID_NDK_HOME` set.
-- `cargo-apk`:
-
-  ```sh
-  cargo install cargo-apk
-  ```
+- JDK 17 or newer, with `JAVA_HOME` set.
+- Gradle 8.9: `tools/build-gradle.ps1` looks for `tools/gradle-8.9` beside the
+  repository and falls back to `gradle` on `PATH`. The project also ships a
+  wrapper, so `examples/android/gradle/gradlew` works once the distribution is
+  cached.
 
 ## Build and run
 
-```sh
-cargo apk run -p android_demo
+The Gradle project in `examples/android/gradle` is the primary build. Rust
+produces the cdylib, Gradle compiles the Kotlin bridge, merges the native
+library and signs the package:
+
+```powershell
+# Debug APK -> target/arm64-v8a/gradle/app-debug.apk
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\build-gradle.ps1 -Abi arm64-v8a
 ```
 
-`cargo apk build -p android_demo` produces an installable debug APK in
-`target/debug/apk`.
-
-A release APK must be signed, and `cargo apk` refuses to build one without the
-keystore that `[package.metadata.android.signing.release]` points at. Generate
-it once, it is git ignored:
+A release APK uses the keystore that `examples/android/release.keystore`
+points at. The file is git ignored; generate it once:
 
 ```sh
 keytool -genkeypair -keystore examples/android/release.keystore \
   -storepass iced-android-demo -keypass iced-android-demo \
   -alias iced-android-demo -keyalg RSA -keysize 2048 \
   -validity 10000 -dname "CN=iced android demo"
-
-cargo apk build -p android_demo --release --target aarch64-linux-android
 ```
 
-The resulting APK is in `target/release/apk`. `cargo apk` writes every target
-into the same directory, so an `x86_64` build overwrites the `arm64-v8a` base;
-build one ABI at a time and keep the artifacts apart with the packaging script:
+Pass it through the environment, never through the build file:
 
 ```powershell
-# arm64-v8a for devices, x86_64 for the emulator
-powershell -NoProfile -ExecutionPolicy Bypass -File tools\build-apk.ps1 -Abi arm64-v8a
-powershell -NoProfile -ExecutionPolicy Bypass -File tools\build-apk.ps1 -Abi x86_64
+$env:ICED_KEYSTORE = "examples/android/release.keystore"
+$env:ICED_KEYSTORE_PASSWORD = "iced-android-demo"
+$env:ICED_KEY_ALIAS = "iced-android-demo"
+$env:ICED_KEY_PASSWORD = "iced-android-demo"
+
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\build-gradle.ps1 -Abi arm64-v8a -Release
+# target/arm64-v8a/gradle/app-release.apk
 ```
 
-`-Release` builds the release profile into `target/<abi>/release/`:
+`-Bundle` produces an AAB instead, and `-Offline` refuses network access so
+only the Gradle cache is used. `gradlew` takes the same `-Pabi` and
+`-Pprofile` properties if you prefer the wrapper:
+
+```powershell
+cd examples\android\gradle
+.\gradlew.bat :app:assembleRelease -Pabi=arm64-v8a -Pprofile=release
+```
+
+The release APK carries the unstripped library unless the script strips it;
+`tools/build-gradle.ps1 -Release` runs `llvm-strip` before Gradle packages, so
+the artifact is about 15 MB. The debug APK keeps symbols and is much larger.
+
+### Legacy cargo-apk path
+
+`tools/build-apk.ps1` still builds through `cargo-apk` and packs the DEX by
+hand. It is kept for comparison and for environments without Gradle:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\build-apk.ps1 -Abi arm64-v8a -Release
 # target/arm64-v8a/release/iced-android-demo-service.apk   ~8 MB
 ```
-
-The debug artifact is about 350 MB because the native library carries debug
-information; the release one is the artifact to install.
 
 The script builds the requested ABI, copies the cargo-apk output to
 `target/<abi>/`, injects `winit/android/classes.dex` through `pack-apk.ps1`, and
@@ -115,9 +129,11 @@ the devices that need the missing one.
 Play App Signing keeps the app signing key at Google. The developer signs the
 uploaded bundle with an upload key, Play verifies that signature, and Play
 re-signs the APKs it delivers with the app signing key; the app signing key
-therefore never has to exist on this machine. `tools\build-aab.ps1` signs the
-bundle with `jarsigner` and defaults to the release keystore that `cargo-apk`
-already signs the APKs with, so a local build uploads without extra arguments:
+therefore never has to exist on this machine. `tools\build-gradle.ps1 -Bundle`
+signs the bundle with the `ICED_*` environment variables above. The legacy
+`tools\build-aab.ps1` signs with `jarsigner` and defaults to the release
+keystore that `cargo-apk` already signs the APKs with, so a local build uploads
+without extra arguments:
 
 | Parameter | Default | Meaning |
 | --- | --- | --- |
