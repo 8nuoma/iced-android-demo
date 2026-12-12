@@ -193,6 +193,10 @@ class IcedActivity : GameActivity() {
         super.onCreate(state)
         instance = this
 
+        // The keyboard shrinks the window instead of covering the content, so
+        // the layout sees the reduced height through the resize path.
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+
         AccessibilityBridge.install(this)
 
         window.decorView.setOnDragListener(DragListener())
