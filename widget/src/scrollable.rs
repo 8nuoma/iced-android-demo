@@ -927,13 +927,7 @@ where
                     shell.invalidate_layout();
                     shell.request_redraw();
                 }
-                Event::Touch(event)
-                    if matches!(
-                        state.interaction,
-                        Interaction::TouchScrolling(_)
-                    ) || (!mouse_over_y_scrollbar
-                        && !mouse_over_x_scrollbar) =>
-                {
+                Event::Touch(event) => {
                     match event {
                         touch::Event::FingerPressed { position, .. } => {
                             if !bounds.contains(*position) {
