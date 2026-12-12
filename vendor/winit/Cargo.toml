@@ -50,7 +50,7 @@ features = [
     "rwh_06",
     "serde",
     "mint",
-    "android-native-activity",
+    "android-game-activity",
 ]
 rustdoc-args = [
     "--cfg",

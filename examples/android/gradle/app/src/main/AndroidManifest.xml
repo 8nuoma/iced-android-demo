@@ -16,7 +16,12 @@
         android:localeConfig="@xml/locales_config"
         android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
+        android:theme="@style/Theme.AppCompat.NoActionBar"
         android:usesCleartextTraffic="false">
+
+        <meta-data
+            android:name="android.app.lib_name"
+            android:value="android_demo" />
 
         <activity
             android:name="rs.iced.activity.IcedActivity"

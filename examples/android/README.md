@@ -25,7 +25,10 @@ A minimal counter app that runs on desktop and Android.
 
 The Gradle project in `examples/android/gradle` is the primary build. Rust
 produces the cdylib, Gradle compiles the Kotlin bridge, merges the native
-library and signs the package:
+library and signs the package. The activity extends GameActivity
+(`androidx.games:games-activity` 2.0.2, pinned to the native GameActivity
+version bundled with `android-activity` 0.6); the Java and native halves must
+stay on the same version, or `RegisterNatives` aborts at startup.
 
 ```powershell
 # Debug APK -> target/arm64-v8a/gradle/app-debug.apk
@@ -67,15 +70,12 @@ The release APK carries the unstripped library unless the script strips it;
 `tools/build-gradle.ps1 -Release` runs `llvm-strip` before Gradle packages, so
 the artifact is about 15 MB. The debug APK keeps symbols and is much larger.
 
-### Legacy cargo-apk path
+### Historical cargo-apk path
 
-`tools/build-apk.ps1` still builds through `cargo-apk` and packs the DEX by
-hand. It is kept for comparison and for environments without Gradle:
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File tools\build-apk.ps1 -Abi arm64-v8a -Release
-# target/arm64-v8a/release/iced-android-demo-service.apk   ~8 MB
-```
+`tools/build-apk.ps1` built through `cargo-apk` and packed the DEX by hand
+while the app still used `NativeActivity`. The activity now extends
+GameActivity, so that script produces a package whose manifest no longer
+matches the sources; it is kept for reference only.
 
 The script builds the requested ABI, copies the cargo-apk output to
 `target/<abi>/`, injects `winit/android/classes.dex` through `pack-apk.ps1`, and

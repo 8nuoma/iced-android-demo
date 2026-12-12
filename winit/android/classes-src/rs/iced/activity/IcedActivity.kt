@@ -1,6 +1,5 @@
 package rs.iced.activity
 
-import android.app.NativeActivity
 import android.app.PictureInPictureParams
 import android.app.RemoteAction
 import android.content.ActivityNotFoundException
@@ -21,6 +20,7 @@ import android.view.View
 import android.view.WindowManager
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
+import com.google.androidgamesdk.GameActivity
 import java.util.concurrent.ConcurrentLinkedQueue
 import rs.iced.a11y.AccessibilityBridge
 import rs.iced.notify.ActionReceiver
@@ -30,7 +30,7 @@ import rs.iced.system.HingeBridge
  * NativeActivity subclass that reports lifecycle callbacks to Rust through [EVENTS].
  * The Java main thread is the only writer; the Rust thread is the only reader.
  */
-class IcedActivity : NativeActivity() {
+class IcedActivity : GameActivity() {
     companion object {
         const val EVENT_ACTIVITY_RESULT = 1
 

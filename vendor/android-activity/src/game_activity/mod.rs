@@ -7,6 +7,7 @@ use std::panic::catch_unwind;
 use std::ptr;
 use std::ptr::NonNull;
 use std::sync::Weak;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
 
@@ -29,6 +30,10 @@ use crate::util::{abort_on_panic, forward_stdio_to_logcat, log_panic, try_get_pa
 use crate::{
     AndroidApp, ConfigurationRef, InputStatus, MainEvent, PollEvent, Rect, WindowManagerFlags,
 };
+
+/// One increment per `GameActivity` instance, assigned before the application
+/// state is published.
+static ACTIVITY_GENERATION: AtomicU32 = AtomicU32::new(0);
 
 mod ffi;
 
@@ -121,7 +126,11 @@ impl AndroidAppWaker {
 }
 
 impl AndroidApp {
-    pub(crate) unsafe fn from_ptr(ptr: NonNull<ffi::android_app>, jvm: CloneJavaVM) -> Self {
+    pub(crate) unsafe fn from_ptr(
+        ptr: NonNull<ffi::android_app>,
+        jvm: CloneJavaVM,
+        generation: u32,
+    ) -> Self {
         let mut env = jvm.get_env().unwrap(); // We attach to the thread before creating the AndroidApp
 
         let key_map_binding = match KeyCharacterMapBinding::new(&mut env) {
@@ -140,6 +149,7 @@ impl AndroidApp {
             inner: Arc::new(RwLock::new(AndroidAppInner {
                 jvm,
                 native_app: NativeAppGlue { ptr },
+                generation,
                 config: ConfigurationRef::new(config),
                 native_window: Default::default(),
                 key_map_binding: Arc::new(key_map_binding),
@@ -255,6 +265,7 @@ impl NativeAppGlue {
 pub struct AndroidAppInner {
     pub(crate) jvm: CloneJavaVM,
     native_app: NativeAppGlue,
+    generation: u32,
     config: ConfigurationRef,
     native_window: RwLock<Option<NativeWindow>>,
 
@@ -276,6 +287,12 @@ impl AndroidAppInner {
     pub fn vm_as_ptr(&self) -> *mut c_void {
         let app_ptr = self.native_app.as_ptr();
         unsafe { (*(*app_ptr).activity).vm as _ }
+    }
+
+    /// Returns the 1-based generation of the `GameActivity` instance this app
+    /// belongs to, assigned when the glue entry starts.
+    pub fn activity_generation(&self) -> u32 {
+        self.generation
     }
 
     pub fn activity_as_ptr(&self) -> *mut c_void {
@@ -928,7 +945,12 @@ pub unsafe extern "C" fn _rust_glue_entry(native_app: *mut ffi::android_app) {
             let thread_name = std::ffi::CStr::from_bytes_with_nul(b"android_main\0").unwrap();
             libc::pthread_setname_np(libc::pthread_self(), thread_name.as_ptr());
 
-            let app = AndroidApp::from_ptr(NonNull::new(native_app).unwrap(), jvm.clone());
+            let generation = ACTIVITY_GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
+            let app = AndroidApp::from_ptr(
+                NonNull::new(native_app).unwrap(),
+                jvm.clone(),
+                generation,
+            );
 
             // We want to specifically catch any panic from the application's android_main
             // so we can finish + destroy the Activity gracefully via the JVM

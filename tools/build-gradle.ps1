@@ -106,8 +106,16 @@ $clang = @{
 }[$Abi]
 
 $underscored = $rustTarget.Replace('-', '_')
-Set-Item -Path "env:CC_$underscored" -Value (Join-Path $bin $clang)
-Set-Item -Path "env:AR_$underscored" -Value (Join-Path $bin 'llvm-ar.exe')
+$clangxx = $clang.Replace('-clang.cmd', '-clang++.cmd')
+
+# The cc crate resolves both the target spelling and the underscored one, and
+# GameActivity compiles C++, so the variables are set under both names.
+foreach ($name in @($underscored, $rustTarget)) {
+    Set-Item -Path "env:CC_$name" -Value (Join-Path $bin $clang)
+    Set-Item -Path "env:CXX_$name" -Value (Join-Path $bin $clangxx)
+    Set-Item -Path "env:AR_$name" -Value (Join-Path $bin 'llvm-ar.exe')
+}
+
 Set-Item -Path "env:CARGO_TARGET_$($underscored.ToUpperInvariant())_LINKER" -Value (Join-Path $bin $clang)
 $env:GRADLE_USER_HOME = $GradleUserHome
 

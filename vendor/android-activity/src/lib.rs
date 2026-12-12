@@ -611,8 +611,8 @@ impl AndroidApp {
     /// The value is only meaningful for diagnostics: it is monotonic while the process
     /// lives and starts over at `1` in a new process.
     ///
-    /// This API is only available with the `native-activity` backend.
-    #[cfg(feature = "native-activity")]
+    /// This API is available with either backend.
+    #[cfg(any(feature = "native-activity", feature = "game-activity"))]
     pub fn activity_generation(&self) -> u32 {
         self.inner.read().unwrap().activity_generation()
     }

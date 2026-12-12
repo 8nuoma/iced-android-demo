@@ -20,6 +20,13 @@ val rustTarget = when (abi) {
     else -> throw GradleException("unsupported ABI: $abi")
 }
 
+dependencies {
+    // GameActivity is the modern Activity base class with native input and
+    // appcompat compatibility; the Rust side enables the matching backend.
+    implementation("androidx.games:games-activity:2.0.2")
+    implementation("androidx.appcompat:appcompat:1.7.0")
+}
+
 android {
     namespace = "rs.iced.android_demo"
     compileSdk = 35

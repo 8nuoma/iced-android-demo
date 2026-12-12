@@ -30,7 +30,7 @@ iced.features = [
 
 [target.'cfg(target_os = "android")'.dependencies]
 winit.workspace = true
-winit.features = ["android-native-activity"]
+winit.features = ["android-game-activity"]
 android_logger = "0.14"
 log = "0.4"
 
