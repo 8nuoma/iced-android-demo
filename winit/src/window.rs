@@ -84,6 +84,7 @@ where
                 preedit: None,
                 ime_state: None,
                 ime_needs_show: false,
+                pending_ime_show: false,
             },
         );
 
@@ -177,6 +178,7 @@ where
     preedit: Option<Preedit<P::Renderer>>,
     ime_state: Option<(Rectangle, input_method::Purpose)>,
     pub ime_needs_show: bool,
+    pub pending_ime_show: bool,
 }
 
 impl<P, C> Window<P, C>
@@ -237,7 +239,7 @@ where
                 // losing focus, so a fresh touch has to bring it back.
                 #[cfg(target_os = "android")]
                 if needs_show {
-                    crate::android::ime::show();
+                    self.pending_ime_show = true;
                 }
 
                 if let Some(preedit) = preedit {

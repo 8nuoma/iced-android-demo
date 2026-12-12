@@ -1321,6 +1321,11 @@ async fn run_instance<P>(
                             continue;
                         };
 
+                        #[cfg(target_os = "android")]
+                        if std::mem::take(&mut window.pending_ime_show) {
+                            crate::android::ime::show();
+                        }
+
                         let physical_size = window.state.physical_size();
                         let mut logical_size = window.state.logical_size();
 
@@ -1635,6 +1640,19 @@ async fn run_instance<P>(
                         else {
                             continue;
                         };
+
+                        #[cfg(target_os = "android")]
+                        if matches!(
+                            window_event,
+                            winit::event::WindowEvent::Touch(
+                                winit::event::Touch {
+                                    phase: winit::event::TouchPhase::Moved,
+                                    ..
+                                }
+                            )
+                        ) {
+                            window.pending_ime_show = false;
+                        }
 
                         // A tap on the focused text field must reopen the
                         // platform keyboard after the user dismissed it.
