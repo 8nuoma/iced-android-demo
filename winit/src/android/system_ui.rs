@@ -261,7 +261,7 @@ pub(crate) fn poll(scale_factor: f32) -> Option<Insets> {
     };
 
     let result = env.with_local_frame(LOCAL_FRAME_CAPACITY, |env| {
-        read_insets(env, &activity)
+        read_insets(env, &activity, is_edge_to_edge())
     });
 
     let physical = match result {
@@ -336,6 +336,7 @@ fn activity(app: &AndroidApp) -> Option<JObject<'static>> {
 fn read_insets(
     env: &mut JNIEnv<'_>,
     activity: &JObject<'_>,
+    edge_to_edge: bool,
 ) -> Result<Option<PhysicalInsets>, Failure> {
     let window = call_object(
         env,
@@ -368,7 +369,11 @@ fn read_insets(
 
     if sdk >= 30 {
         let masks = masks(env)?;
-        let requested = masks.system_bars | masks.display_cutout | masks.ime;
+        let requested = if edge_to_edge {
+            masks.system_bars | masks.display_cutout | masks.ime
+        } else {
+            masks.ime
+        };
 
         let value = call_object(
             env,

@@ -590,6 +590,9 @@ where
     ) {
         const AUTOSCROLL_DEADZONE: f32 = 20.0;
         const AUTOSCROLL_SMOOTHNESS: f32 = 1.5;
+        const MIN_FLING_SPEED: f32 = 40.0;
+        const MAX_FLING_SPEED: f32 = 6000.0;
+        const FLING_DECAY: f32 = 0.92;
 
         let state = tree.state.downcast_mut::<State>();
         let bounds = layout.bounds();
@@ -932,15 +935,18 @@ where
                         && !mouse_over_x_scrollbar) =>
                 {
                     match event {
-                        touch::Event::FingerPressed { .. } => {
-                            let Some(position) = cursor_over_scrollable else {
+                        touch::Event::FingerPressed { position, .. } => {
+                            if !bounds.contains(*position) {
                                 return;
-                            };
+                            }
+
+                            state.touch_velocity = Vector::ZERO;
+                            state.last_touch_at = Some(Instant::now());
 
                             state.interaction =
-                                Interaction::TouchScrolling(position);
+                                Interaction::TouchScrolling(*position);
                         }
-                        touch::Event::FingerMoved { .. } => {
+                        touch::Event::FingerMoved { position, .. } => {
                             let Interaction::TouchScrolling(
                                 scroll_box_touched_at,
                             ) = state.interaction
@@ -948,15 +954,31 @@ where
                                 return;
                             };
 
-                            let Some(cursor_position) = cursor.position()
-                            else {
-                                return;
-                            };
+                            let cursor_position = *position;
 
                             let delta = Vector::new(
                                 scroll_box_touched_at.x - cursor_position.x,
                                 scroll_box_touched_at.y - cursor_position.y,
                             );
+
+                            let now = Instant::now();
+
+                            if let Some(last) = state.last_touch_at {
+                                let seconds =
+                                    (now - last).as_secs_f32().max(0.001);
+
+                                state.touch_velocity = delta / seconds;
+                            }
+
+                            state.last_touch_at = Some(now);
+
+                            let speed = (state.touch_velocity.x.powi(2)
+                                + state.touch_velocity.y.powi(2))
+                            .sqrt();
+
+                            if speed > MAX_FLING_SPEED {
+                                state.touch_velocity *= MAX_FLING_SPEED / speed;
+                            }
 
                             state.scroll(
                                 self.direction.align(delta),
@@ -976,7 +998,32 @@ where
                                 shell,
                             );
                         }
-                        _ => {}
+                        touch::Event::FingerLifted { .. } => {
+                            let velocity = state.touch_velocity;
+
+                            state.last_touch_at = None;
+                            state.touch_velocity = Vector::ZERO;
+
+                            let speed = (velocity.x.powi(2)
+                                + velocity.y.powi(2))
+                            .sqrt();
+
+                            if speed >= MIN_FLING_SPEED {
+                                state.interaction = Interaction::Fling {
+                                    velocity,
+                                    last_frame: None,
+                                };
+
+                                shell.request_redraw();
+                            } else {
+                                state.interaction = Interaction::None;
+                            }
+                        }
+                        touch::Event::FingerLost { .. } => {
+                            state.last_touch_at = None;
+                            state.touch_velocity = Vector::ZERO;
+                            state.interaction = Interaction::None;
+                        }
                     }
 
                     shell.capture_event();
@@ -1087,6 +1134,54 @@ where
 
                             return;
                         }
+                    }
+
+                    if let Interaction::Fling {
+                        velocity,
+                        last_frame,
+                    } = state.interaction
+                    {
+                        if last_frame == Some(*now) {
+                            shell.request_redraw();
+                            return;
+                        }
+
+                        let time_delta = last_frame
+                            .map(|last| *now - last)
+                            .unwrap_or(Duration::from_millis(16));
+                        let seconds = time_delta.as_secs_f32();
+
+                        state.scroll(
+                            self.direction.align(velocity * seconds),
+                            bounds,
+                            content_bounds,
+                        );
+
+                        let has_scrolled = notify_scroll(
+                            state,
+                            &self.on_scroll,
+                            bounds,
+                            content_bounds,
+                            shell,
+                        );
+
+                        let decayed =
+                            velocity * FLING_DECAY.powf(seconds * 60.0);
+                        let speed =
+                            (decayed.x.powi(2) + decayed.y.powi(2)).sqrt();
+
+                        if has_scrolled && speed >= MIN_FLING_SPEED {
+                            state.interaction = Interaction::Fling {
+                                velocity: decayed,
+                                last_frame: Some(*now),
+                            };
+
+                            shell.request_redraw();
+                        } else {
+                            state.interaction = Interaction::None;
+                        }
+
+                        return;
                     }
 
                     let _ = notify_viewport(
@@ -1651,6 +1746,8 @@ struct State {
     keyboard_modifiers: keyboard::Modifiers,
     last_notified: Option<Viewport>,
     last_scrolled: Option<Instant>,
+    touch_velocity: Vector,
+    last_touch_at: Option<Instant>,
     is_scrollbar_visible: bool,
 }
 
@@ -1660,6 +1757,11 @@ enum Interaction {
     YScrollerGrabbed(f32),
     XScrollerGrabbed(f32),
     TouchScrolling(Point),
+    /// Inertial scrolling after the finger left the surface.
+    Fling {
+        velocity: Vector,
+        last_frame: Option<Instant>,
+    },
     AutoScrolling {
         origin: Point,
         current: Point,
@@ -1676,6 +1778,8 @@ impl Default for State {
             keyboard_modifiers: keyboard::Modifiers::default(),
             last_notified: None,
             last_scrolled: None,
+            touch_velocity: Vector::ZERO,
+            last_touch_at: None,
             is_scrollbar_visible: true,
         }
     }
