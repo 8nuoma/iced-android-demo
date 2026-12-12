@@ -1824,11 +1824,11 @@ async fn run_instance<P>(
                             }
                         }
 
-                        // Edge-to-edge windows learn the safe area from the
-                        // platform; without edge-to-edge the framework already
-                        // insets the surface, so no event is emitted then.
+                        // The keyboard inset arrives in both modes; the
+                        // system bars only count when the window draws behind
+                        // them, which `poll` decides.
                         #[cfg(target_os = "android")]
-                        if crate::android::system_ui::is_edge_to_edge() {
+                        {
                             for (id, window) in window_manager.iter_mut() {
                                 if let Some(insets) =
                                     crate::android::system_ui::poll(

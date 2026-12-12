@@ -8,6 +8,7 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
 use jni::objects::{GlobalRef, JObject, JValue};
 use jni::{JNIEnv, JavaVM};
@@ -19,6 +20,7 @@ use crate::android::jni::{Failure, attach, clear_exception, describe_failure};
 use crate::core::window::Insets;
 
 const LOCAL_FRAME_CAPACITY: i32 = 24;
+const POLL_INTERVAL: Duration = Duration::from_millis(100);
 
 static BRIDGE: Mutex<Option<Bridge>> = Mutex::new(None);
 static UI_BRIDGE: Mutex<Option<GlobalRef>> = Mutex::new(None);
@@ -28,6 +30,7 @@ static DARK_ICONS: AtomicBool = AtomicBool::new(false);
 static MASKS: OnceLock<Masks> = OnceLock::new();
 static SDK_INT: OnceLock<i32> = OnceLock::new();
 static LAST_INSETS: Mutex<Option<Insets>> = Mutex::new(None);
+static LAST_POLL: Mutex<Option<Instant>> = Mutex::new(None);
 static WARNED: AtomicBool = AtomicBool::new(false);
 
 struct Bridge {
@@ -232,10 +235,25 @@ pub(crate) fn is_edge_to_edge() -> bool {
         || SDK_INT.get().is_some_and(|sdk| *sdk >= 35)
 }
 
-/// Only in edge-to-edge mode; the framework insets the surface otherwise.
+/// Reports the keyboard inset in both modes; the system bars only count when
+/// the window draws behind them.
 pub(crate) fn poll(scale_factor: f32) -> Option<Insets> {
-    if !is_edge_to_edge() || scale_factor <= 0.0 {
+    if scale_factor <= 0.0 {
         return None;
+    }
+
+    // The event loop calls this on every iteration; reading the insets is a
+    // JNI round trip, so it is throttled instead of running per frame.
+    if let Ok(mut last_poll) = LAST_POLL.lock() {
+        let now = Instant::now();
+
+        if last_poll
+            .is_some_and(|last| now.duration_since(last) < POLL_INTERVAL)
+        {
+            return None;
+        }
+
+        *last_poll = Some(now);
     }
 
     let (vm, app) = match bridge() {

@@ -592,7 +592,7 @@ where
         const AUTOSCROLL_SMOOTHNESS: f32 = 1.5;
         const MIN_FLING_SPEED: f32 = 40.0;
         const MAX_FLING_SPEED: f32 = 6000.0;
-        const FLING_DECAY: f32 = 0.92;
+        const FLING_DECAY: f32 = 0.95;
 
         let state = tree.state.downcast_mut::<State>();
         let bounds = layout.bounds();
@@ -963,7 +963,14 @@ where
 
                             let now = Instant::now();
 
-                            if let Some(last) = state.last_touch_at {
+                            // The same touch can arrive twice; the second
+                            // copy carries no movement and must not reset the
+                            // speed accumulated by the first one.
+                            let moved = delta.x != 0.0 || delta.y != 0.0;
+
+                            if let Some(last) =
+                                state.last_touch_at.filter(|_| moved)
+                            {
                                 let seconds =
                                     (now - last).as_secs_f32().max(0.001);
 
@@ -999,6 +1006,16 @@ where
                             );
                         }
                         touch::Event::FingerLifted { .. } => {
+                            // The platform can deliver the lift twice; only the
+                            // first one still sees the drag in progress and
+                            // starts the fling.
+                            if !matches!(
+                                state.interaction,
+                                Interaction::TouchScrolling(_)
+                            ) {
+                                return;
+                            }
+
                             let velocity = state.touch_velocity;
 
                             state.last_touch_at = None;
