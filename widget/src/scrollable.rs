@@ -577,6 +577,7 @@ where
         });
     }
 
+    #[allow(clippy::collapsible_if)]
     fn update(
         &mut self,
         tree: &mut Tree,
@@ -662,44 +663,40 @@ where
                     _ => {}
                 }
             } else if mouse_over_y_scrollbar {
-                match event {
-                    Event::Mouse(mouse::Event::ButtonPressed(
-                        mouse::Button::Left,
-                    ))
-                    | Event::Touch(touch::Event::FingerPressed { .. }) => {
-                        let Some(cursor_position) = cursor.position() else {
-                            return;
-                        };
+                if let Event::Mouse(mouse::Event::ButtonPressed(
+                    mouse::Button::Left,
+                )) = event
+                {
+                    let Some(cursor_position) = cursor.position() else {
+                        return;
+                    };
 
-                        if let (Some(scroller_grabbed_at), Some(scrollbar)) = (
-                            scrollbars.grab_y_scroller(cursor_position),
-                            scrollbars.y,
-                        ) {
-                            state.scroll_y_to(
-                                scrollbar.scroll_percentage_y(
-                                    scroller_grabbed_at,
-                                    cursor_position,
-                                ),
-                                bounds,
-                                content_bounds,
-                            );
-
-                            state.interaction = Interaction::YScrollerGrabbed(
+                    if let (Some(scroller_grabbed_at), Some(scrollbar)) = (
+                        scrollbars.grab_y_scroller(cursor_position),
+                        scrollbars.y,
+                    ) {
+                        state.scroll_y_to(
+                            scrollbar.scroll_percentage_y(
                                 scroller_grabbed_at,
-                            );
+                                cursor_position,
+                            ),
+                            bounds,
+                            content_bounds,
+                        );
 
-                            let _ = notify_scroll(
-                                state,
-                                &self.on_scroll,
-                                bounds,
-                                content_bounds,
-                                shell,
-                            );
-                        }
+                        state.interaction =
+                            Interaction::YScrollerGrabbed(scroller_grabbed_at);
 
-                        shell.capture_event();
+                        let _ = notify_scroll(
+                            state,
+                            &self.on_scroll,
+                            bounds,
+                            content_bounds,
+                            shell,
+                        );
                     }
-                    _ => {}
+
+                    shell.capture_event();
                 }
             }
 
@@ -736,44 +733,40 @@ where
                     _ => {}
                 }
             } else if mouse_over_x_scrollbar {
-                match event {
-                    Event::Mouse(mouse::Event::ButtonPressed(
-                        mouse::Button::Left,
-                    ))
-                    | Event::Touch(touch::Event::FingerPressed { .. }) => {
-                        let Some(cursor_position) = cursor.position() else {
-                            return;
-                        };
+                if let Event::Mouse(mouse::Event::ButtonPressed(
+                    mouse::Button::Left,
+                )) = event
+                {
+                    let Some(cursor_position) = cursor.position() else {
+                        return;
+                    };
 
-                        if let (Some(scroller_grabbed_at), Some(scrollbar)) = (
-                            scrollbars.grab_x_scroller(cursor_position),
-                            scrollbars.x,
-                        ) {
-                            state.scroll_x_to(
-                                scrollbar.scroll_percentage_x(
-                                    scroller_grabbed_at,
-                                    cursor_position,
-                                ),
-                                bounds,
-                                content_bounds,
-                            );
-
-                            state.interaction = Interaction::XScrollerGrabbed(
+                    if let (Some(scroller_grabbed_at), Some(scrollbar)) = (
+                        scrollbars.grab_x_scroller(cursor_position),
+                        scrollbars.x,
+                    ) {
+                        state.scroll_x_to(
+                            scrollbar.scroll_percentage_x(
                                 scroller_grabbed_at,
-                            );
+                                cursor_position,
+                            ),
+                            bounds,
+                            content_bounds,
+                        );
 
-                            let _ = notify_scroll(
-                                state,
-                                &self.on_scroll,
-                                bounds,
-                                content_bounds,
-                                shell,
-                            );
+                        state.interaction =
+                            Interaction::XScrollerGrabbed(scroller_grabbed_at);
 
-                            shell.capture_event();
-                        }
+                        let _ = notify_scroll(
+                            state,
+                            &self.on_scroll,
+                            bounds,
+                            content_bounds,
+                            shell,
+                        );
+
+                        shell.capture_event();
                     }
-                    _ => {}
                 }
             }
 
@@ -841,16 +834,15 @@ where
             if matches!(
                 event,
                 Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left))
-                    | Event::Touch(
-                        touch::Event::FingerLifted { .. }
-                            | touch::Event::FingerLost { .. }
-                    )
+                    | Event::Touch(touch::Event::FingerLost { .. })
             ) {
                 state.interaction = Interaction::None;
                 return;
             }
 
-            if shell.is_event_captured() {
+            // A button under the finger captures the press; the drag still has
+            // to start a scroll instead of doing nothing.
+            if shell.is_event_captured() && !matches!(event, Event::Touch(_)) {
                 return;
             }
 
