@@ -2101,26 +2101,15 @@ fn preview_text(text: &str) -> String {
 
 /// Lays out buttons so labels stay readable at any window width.
 fn button_grid<'a>(items: Vec<(&'a str, Message)>) -> Element<'a, Message> {
-    iced::widget::responsive(move |size| {
-        // A button needs about 96dp before its label wraps; pick 1-4 per row.
-        let per_row = ((size.width / 96.0) as usize).clamp(1, 4);
+    let mut line = row![].spacing(12).align_y(Center);
 
-        // `Fill` centres the rows; without it the column hugs the left edge.
-        let mut column = column![].spacing(12).align_x(Center).width(Fill);
+    for (label, message) in items {
+        line = line.push(button(label).on_press(message));
+    }
 
-        for chunk in items.chunks(per_row) {
-            let mut line = row![].spacing(12).align_y(Center);
-
-            for (label, message) in chunk {
-                line = line.push(button(*label).on_press(message.clone()));
-            }
-
-            column = column.push(line);
-        }
-
-        column.into()
-    })
-    .into()
+    // Wrap whole buttons instead of guessing a per-row count from a fixed
+    // width; long Chinese labels used to overflow narrow (360dp) phones.
+    line.wrap().align_x(Center).into()
 }
 
 /// Renders a platform event for the demo's status line.
