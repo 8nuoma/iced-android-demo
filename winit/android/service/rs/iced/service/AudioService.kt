@@ -377,6 +377,9 @@ class AudioService :
     // A repeated START replaces the track; a failure ends the service, since the caller
     // cannot observe an exception.
     private fun startPlayback(intent: Intent) {
+        // start_audio() uses startForegroundService(); satisfy the platform
+        // before any early return can stop the service without a notification.
+        enterForeground(buildNotification(resolveTitle(intent), false))
         val file = intent.getStringExtra(EXTRA_FILE)
         if (file == null) {
             Log.e(TAG, "START without the required $EXTRA_FILE extra; stopping the service")
@@ -424,7 +427,6 @@ class AudioService :
         publishPlaybackState(PlaybackState.STATE_PLAYING)
         publishSnapshot(true, 0L)
         startSnapshotRefresh()
-        enterForeground(buildNotification(title, false))
     }
 
     private fun pausePlayback() {

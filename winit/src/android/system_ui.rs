@@ -407,6 +407,21 @@ fn read_insets(
             bottom: field_int(env, &value, "bottom")?,
             left: field_int(env, &value, "left")?,
         }))
+    } else if !edge_to_edge {
+        // API 26-29 cannot mask the IME apart from the system bars. The window
+        // already fits the other bars, so report only the keyboard: the
+        // system-window bottom minus the stable (navigation bar) bottom.
+        let bottom =
+            call_int(env, &insets, "getSystemWindowInsetBottom", "()I")?;
+        let stable_bottom =
+            call_int(env, &insets, "getStableInsetBottom", "()I")?;
+
+        Ok(Some(PhysicalInsets {
+            top: 0,
+            right: 0,
+            bottom: (bottom - stable_bottom).max(0),
+            left: 0,
+        }))
     } else {
         Ok(Some(PhysicalInsets {
             top: call_int(env, &insets, "getSystemWindowInsetTop", "()I")?,

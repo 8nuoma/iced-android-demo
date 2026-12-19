@@ -71,8 +71,7 @@ pub(crate) fn init(app: AndroidApp) {
 
 /// Reports the state of `permission`, named as in the manifest.
 ///
-/// A permission never requested reports [`PermissionState::PermanentlyDenied`],
-/// the same as "don't ask again".
+/// A permission never requested reports [`PermissionState::Denied`].
 ///
 /// A failed query reports `Denied` and logs.
 pub fn permission_state(permission: &str) -> PermissionState {

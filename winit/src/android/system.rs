@@ -420,7 +420,7 @@ pub fn device_info() -> DeviceInfo {
     }
 }
 
-/// Posts through the decor `View`; API 26 has no `VIRTUAL_KEY`.
+/// Posts through the decor `View`.
 ///
 /// # Errors
 ///

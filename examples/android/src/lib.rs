@@ -2200,6 +2200,14 @@ fn short_permission(permission: &str) -> &str {
 
 #[cfg(target_os = "android")]
 fn notification_permission_state() -> iced::android::PermissionState {
+    static SDK: std::sync::OnceLock<i32> = std::sync::OnceLock::new();
+
+    // POST_NOTIFICATIONS is a runtime permission only from Android 13.
+    let sdk = *SDK.get_or_init(|| iced::android::device_info().sdk);
+    if (26..33).contains(&sdk) {
+        return iced::android::PermissionState::Granted;
+    }
+
     iced::android::permission_state(NOTIFICATION_PERMISSION)
 }
 

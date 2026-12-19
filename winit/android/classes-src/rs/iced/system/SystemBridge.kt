@@ -250,17 +250,11 @@ class SystemBridge private constructor() : Runnable {
         decor.performHapticFeedback(hapticConstant(kind))
     }
 
-    // VIRTUAL_KEY exists from API 27; the API 26 floor falls back to TEXT_HANDLE_MOVE.
+    // VIRTUAL_KEY exists from API 5, so the API 26 floor can use it directly.
     private fun hapticConstant(kind: Int): Int = when (kind) {
         HAPTIC_MEDIUM -> HapticFeedbackConstants.KEYBOARD_TAP
         HAPTIC_HEAVY -> HapticFeedbackConstants.LONG_PRESS
-        HAPTIC_SELECTION ->
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-                HapticFeedbackConstants.VIRTUAL_KEY
-            } else {
-                HapticFeedbackConstants.TEXT_HANDLE_MOVE
-            }
-
+        HAPTIC_SELECTION -> HapticFeedbackConstants.VIRTUAL_KEY
         else -> HapticFeedbackConstants.CLOCK_TICK
     }
 
@@ -371,7 +365,7 @@ class SystemBridge private constructor() : Runnable {
         }
     }
 
-    // Null receiver reads the sticky broadcast without registering; flags overload is API 33+.
+    // Null receiver reads the sticky broadcast without registering.
     @Suppress("DEPRECATION")
     fun batteryStatus(activity: Activity): DoubleArray? {
         val status = activity.registerReceiver(
