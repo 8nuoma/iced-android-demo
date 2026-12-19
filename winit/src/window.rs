@@ -85,6 +85,10 @@ where
                 ime_state: None,
                 ime_needs_show: false,
                 pending_ime_show: false,
+                #[cfg(feature = "frame-timing")]
+                frame_timing_origin: None,
+                #[cfg(feature = "frame-timing")]
+                frame_timing_last: None,
             },
         );
 
@@ -179,6 +183,10 @@ where
     ime_state: Option<(Rectangle, input_method::Purpose)>,
     pub ime_needs_show: bool,
     pub pending_ime_show: bool,
+    #[cfg(feature = "frame-timing")]
+    frame_timing_origin: Option<Instant>,
+    #[cfg(feature = "frame-timing")]
+    frame_timing_last: Option<Instant>,
 }
 
 impl<P, C> Window<P, C>
@@ -213,6 +221,25 @@ where
             }
             RedrawRequest::Wait => {}
         }
+    }
+
+    /// Logs one frame's timing when the `frame-timing` feature is enabled.
+    #[cfg(feature = "frame-timing")]
+    pub(crate) fn record_frame_timing(&mut self, frame_start: Instant) {
+        let origin = *self.frame_timing_origin.get_or_insert(frame_start);
+        let time_us = frame_start.duration_since(origin).as_micros();
+        let interval_us = self
+            .frame_timing_last
+            .map(|last| frame_start.duration_since(last).as_micros())
+            .unwrap_or(0);
+        let work_us = frame_start.elapsed().as_micros();
+
+        log::info!(
+            target: "iced_frame",
+            "iced_frame t_us={time_us} dt_us={interval_us} work_us={work_us}",
+        );
+
+        self.frame_timing_last = Some(frame_start);
     }
 
     pub fn request_input_method(&mut self, input_method: InputMethod) {

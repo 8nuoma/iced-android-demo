@@ -23,7 +23,10 @@ param(
     [string]$GradleUserHome = '',
 
     # Refuse network access; every dependency must be cached.
-    [switch]$Offline
+    [switch]$Offline,
+
+    # Extra cargo features, e.g. iced/frame-timing for the frame logs.
+    [string[]]$Features = @()
 )
 
 $ErrorActionPreference = 'Stop'
@@ -126,6 +129,10 @@ $cargoArguments = @('build', '-p', 'android_demo', '--target', $rustTarget)
 
 if ($Release) {
     $cargoArguments += '--release'
+}
+
+if ($Features.Count -gt 0) {
+    $cargoArguments += @('--features', ($Features -join ','))
 }
 
 Write-Output "building $Abi ($rustTarget) with cargo..."

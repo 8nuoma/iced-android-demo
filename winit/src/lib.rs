@@ -1321,6 +1321,9 @@ async fn run_instance<P>(
                             continue;
                         };
 
+                        #[cfg(feature = "frame-timing")]
+                        let frame_start = Instant::now();
+
                         #[cfg(target_os = "android")]
                         if std::mem::take(&mut window.pending_ime_show) {
                             crate::android::ime::show();
@@ -1562,6 +1565,9 @@ async fn run_instance<P>(
                         ) {
                             Ok(()) => {
                                 present_span.finish();
+
+                                #[cfg(feature = "frame-timing")]
+                                window.record_frame_timing(frame_start);
                             }
                             Err(error) => match error {
                                 compositor::SurfaceError::OutOfMemory => {
