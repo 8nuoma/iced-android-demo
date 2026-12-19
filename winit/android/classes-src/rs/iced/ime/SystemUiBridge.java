@@ -61,24 +61,31 @@ public final class SystemUiBridge implements Runnable {
 
         Window window = current.getWindow();
 
+        // Android 15 enforces edge-to-edge for apps targeting it; keep the
+        // keyboard handling consistent with the insets the runtime reports.
+        boolean effectiveEdgeToEdge =
+            edgeToEdge || Build.VERSION.SDK_INT >= 35;
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            window.setDecorFitsSystemWindows(!edgeToEdge);
+            window.setDecorFitsSystemWindows(!effectiveEdgeToEdge);
         }
+
+        // Window.setSoftInputMode() ORs non-zero adjust bits into the
+        // existing attributes, so it cannot clear ADJUST_NOTHING again. Write
+        // the full attributes instead; otherwise turning edge-to-edge off on
+        // API 26-29 leaves the keyboard overlaying the content.
+        WindowManager.LayoutParams attributes = window.getAttributes();
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            WindowManager.LayoutParams attributes = window.getAttributes();
-
-            attributes.layoutInDisplayCutoutMode = edgeToEdge
+            attributes.layoutInDisplayCutoutMode = effectiveEdgeToEdge
                 ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
                 : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT;
-            window.setAttributes(attributes);
         }
 
-        window.setSoftInputMode(
-            edgeToEdge
-                ? WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
-                : WindowManager.LayoutParams.SOFT_INPUT_ADJUST_UNSPECIFIED
-        );
+        attributes.softInputMode = effectiveEdgeToEdge
+            ? WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
+            : WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE;
+        window.setAttributes(attributes);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             applyWithInsetsController(window, barsVisible, darkStatusBarIcons);
