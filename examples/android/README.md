@@ -212,14 +212,6 @@ and `screenSize` from `configChanges`), rotate the device, and the same process
 enters `android_main` again with `activity generation 2` while the window is
 rebuilt.
 
-`tools/verify-c2.ps1` on a connected device checks the reuse contract end to end
-(process survives back, relaunch reuses the same pid, the window is focused
-again, no crash record):
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File tools\verify-c2.ps1
-```
-
 ## Notes
 
 - Rendering uses `wgpu` with the Vulkan backend. Devices without a usable

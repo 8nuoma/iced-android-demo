@@ -1,9 +1,9 @@
 > ## Android port
 >
 > This repository is a fork of [iced 0.14.0](https://github.com/iced-rs/iced)
-> with a maintained Android backend. It runs iced applications on Android
-> without Gradle: a Kotlin bridge is compiled to `classes.dex` and injected into
-> a `cargo-apk` build by `tools/pack-apk.ps1`.
+> with a maintained Android backend. It builds through the Gradle/Android Gradle
+> Plugin project under `examples/android/gradle`; the Kotlin/Java bridge classes
+> ship in the app DEX and are loaded through the activity class loader.
 >
 > The backend covers activity results and permissions, the storage access
 > framework, sharing in and out, notifications with inline replies, a media
@@ -14,9 +14,8 @@
 >
 > Start with [`examples/android/README.md`](examples/android/README.md),
 > [`docs/jni-contract.md`](docs/jni-contract.md) and the decisions under
-> [`docs/adr/`](docs/adr/). Build an APK with `tools/build-apk.ps1`; run the
-> checks with `tools/gate.ps1`. The upstream iced documentation below still
-> applies to the cross-platform API.
+> [`docs/adr/`](docs/adr/). Build an APK with `tools/build-gradle.ps1`. The
+> upstream iced documentation below still applies to the cross-platform API.
 <div align="center">
 
 <img src="docs/logo.svg" width="140px" />
