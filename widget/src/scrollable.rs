@@ -594,6 +594,8 @@ where
         const MIN_FLING_SPEED: f32 = 40.0;
         const MAX_FLING_SPEED: f32 = 6000.0;
         const FLING_DECAY: f32 = 0.95;
+        // Logical pixels a finger may move before the gesture becomes a drag.
+        const TOUCH_SLOP: f32 = 8.0;
 
         let state = tree.state.downcast_mut::<State>();
         let bounds = layout.bounds();
@@ -808,9 +810,76 @@ where
 
                 let had_input_method = shell.input_method().is_enabled();
 
+                // A touch drag belongs to the scrollable. Cancel gestures in
+                // the content instead of forwarding them, so a widget under
+                // the finger does not click when the drag ends and a second
+                // finger cannot activate content while the first is dragging.
+                let cancel_content = match (state.interaction, event) {
+                    (
+                        Interaction::TouchScrolling {
+                            position: anchor,
+                            finger,
+                            moved: false,
+                        },
+                        Event::Touch(touch::Event::FingerMoved {
+                            id,
+                            position,
+                            ..
+                        }),
+                    ) if *id == finger => {
+                        let dx = anchor.x - position.x;
+                        let dy = anchor.y - position.y;
+                        dx * dx + dy * dy > TOUCH_SLOP * TOUCH_SLOP
+                    }
+                    (
+                        Interaction::TouchScrolling { moved: true, .. },
+                        Event::Touch(_),
+                    ) => true,
+                    _ => false,
+                };
+
+                let cancelled_event;
+                let content_event = if cancel_content {
+                    match event {
+                        Event::Touch(
+                            touch::Event::FingerPressed {
+                                id,
+                                position,
+                                force,
+                            }
+                            | touch::Event::FingerMoved {
+                                id,
+                                position,
+                                force,
+                            }
+                            | touch::Event::FingerLifted {
+                                id,
+                                position,
+                                force,
+                            }
+                            | touch::Event::FingerLost {
+                                id,
+                                position,
+                                force,
+                            },
+                        ) => {
+                            cancelled_event =
+                                Event::Touch(touch::Event::FingerLost {
+                                    id: *id,
+                                    position: *position,
+                                    force: *force,
+                                });
+                            &cancelled_event
+                        }
+                        _ => event,
+                    }
+                } else {
+                    event
+                };
+
                 self.content.as_widget_mut().update(
                     &mut tree.children[0],
-                    event,
+                    content_event,
                     content,
                     cursor,
                     renderer,
@@ -942,12 +1011,14 @@ where
                             state.interaction = Interaction::TouchScrolling {
                                 position: *position,
                                 finger: *id,
+                                moved: false,
                             };
                         }
                         touch::Event::FingerMoved { id, position, .. } => {
                             let Interaction::TouchScrolling {
                                 position: scroll_box_touched_at,
                                 finger,
+                                moved: gesture_moved,
                             } = state.interaction
                             else {
                                 return;
@@ -965,6 +1036,16 @@ where
                                 scroll_box_touched_at.x - cursor_position.x,
                                 scroll_box_touched_at.y - cursor_position.y,
                             );
+
+                            // Finger jitter below the slop is still a tap.
+                            let drag_distance =
+                                delta.x * delta.x + delta.y * delta.y;
+
+                            if !gesture_moved
+                                && drag_distance <= TOUCH_SLOP * TOUCH_SLOP
+                            {
+                                return;
+                            }
 
                             let now = Instant::now();
 
@@ -1001,6 +1082,7 @@ where
                             state.interaction = Interaction::TouchScrolling {
                                 position: cursor_position,
                                 finger,
+                                moved: true,
                             };
 
                             // TODO: bubble up touch movements if not consumed.
@@ -1802,6 +1884,7 @@ enum Interaction {
     TouchScrolling {
         position: Point,
         finger: touch::Finger,
+        moved: bool,
     },
     /// Inertial scrolling after the finger left the surface.
     Fling {
