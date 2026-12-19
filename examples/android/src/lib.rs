@@ -1138,6 +1138,17 @@ impl Counter {
                 window::Event::InsetsChanged(insets) => {
                     Some(Message::Insets(insets))
                 }
+                window::Event::Resized(size) => {
+                    #[cfg(target_os = "android")]
+                    {
+                        log::info!("Window resized: {size:?}");
+                    }
+
+                    #[cfg(not(target_os = "android"))]
+                    let _ = size;
+
+                    None
+                }
                 // Both back channels end in the same arm; one dedup covers both.
                 window::Event::Platform(
                     window::PlatformEvent::OnBackPressed,
