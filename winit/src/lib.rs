@@ -1848,9 +1848,9 @@ async fn run_instance<P>(
                             }
                         }
 
-                        // The keyboard inset arrives in both modes; the
-                        // system bars only count when the window draws behind
-                        // them, which `poll` decides.
+                        // Insets are only reported while the window draws
+                        // behind the bars; otherwise the system resizes it
+                        // for the keyboard and `poll` reports zero.
                         #[cfg(target_os = "android")]
                         {
                             for (id, window) in window_manager.iter_mut() {

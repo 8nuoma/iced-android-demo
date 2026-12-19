@@ -82,9 +82,15 @@ public final class SystemUiBridge implements Runnable {
                 : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT;
         }
 
-        attributes.softInputMode = effectiveEdgeToEdge
-            ? WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
-            : WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE;
+        // API 26-29 only report the IME in the legacy window insets with
+        // ADJUST_RESIZE; under ADJUST_NOTHING the keyboard overlays the
+        // window without an inset. API 30+ reports the IME inset directly and
+        // must not resize an edge-to-edge window.
+        boolean resizeForIme =
+            Build.VERSION.SDK_INT < 30 || !effectiveEdgeToEdge;
+        attributes.softInputMode = resizeForIme
+            ? WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+            : WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING;
         window.setAttributes(attributes);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {

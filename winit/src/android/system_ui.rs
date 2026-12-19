@@ -235,8 +235,8 @@ pub(crate) fn is_edge_to_edge() -> bool {
         || SDK_INT.get().is_some_and(|sdk| *sdk >= 35)
 }
 
-/// Reports the keyboard inset in both modes; the system bars only count when
-/// the window draws behind them.
+/// Reports the window insets only when the window draws behind the bars; a
+/// window that fits the bars is resized for the keyboard by the system.
 pub(crate) fn poll(scale_factor: f32) -> Option<Insets> {
     if scale_factor <= 0.0 {
         return None;
@@ -356,6 +356,19 @@ fn read_insets(
     activity: &JObject<'_>,
     edge_to_edge: bool,
 ) -> Result<Option<PhysicalInsets>, Failure> {
+    if !edge_to_edge {
+        // The window is not drawing behind the bars; the system fits the
+        // system bars and resizes the window for the keyboard itself, so
+        // there is nothing to report. Returning the IME inset here would pad
+        // the content a second time on top of the window resize.
+        return Ok(Some(PhysicalInsets {
+            top: 0,
+            right: 0,
+            bottom: 0,
+            left: 0,
+        }));
+    }
+
     let window = call_object(
         env,
         activity,
@@ -387,11 +400,7 @@ fn read_insets(
 
     if sdk >= 30 {
         let masks = masks(env)?;
-        let requested = if edge_to_edge {
-            masks.system_bars | masks.display_cutout | masks.ime
-        } else {
-            masks.ime
-        };
+        let requested = masks.system_bars | masks.display_cutout | masks.ime;
 
         let value = call_object(
             env,
@@ -406,21 +415,6 @@ fn read_insets(
             right: field_int(env, &value, "right")?,
             bottom: field_int(env, &value, "bottom")?,
             left: field_int(env, &value, "left")?,
-        }))
-    } else if !edge_to_edge {
-        // API 26-29 cannot mask the IME apart from the system bars. The window
-        // already fits the other bars, so report only the keyboard: the
-        // system-window bottom minus the stable (navigation bar) bottom.
-        let bottom =
-            call_int(env, &insets, "getSystemWindowInsetBottom", "()I")?;
-        let stable_bottom =
-            call_int(env, &insets, "getStableInsetBottom", "()I")?;
-
-        Ok(Some(PhysicalInsets {
-            top: 0,
-            right: 0,
-            bottom: (bottom - stable_bottom).max(0),
-            left: 0,
         }))
     } else {
         Ok(Some(PhysicalInsets {
