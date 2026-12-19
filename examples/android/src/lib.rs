@@ -322,6 +322,8 @@ struct Counter {
     #[cfg(target_os = "android")]
     dark_icons: bool,
     #[cfg(target_os = "android")]
+    edge_to_edge: bool,
+    #[cfg(target_os = "android")]
     notice: Option<String>,
     #[cfg(target_os = "android")]
     keep_screen_on: bool,
@@ -424,6 +426,8 @@ impl Default for Counter {
             #[cfg(target_os = "android")]
             dark_icons: false,
             #[cfg(target_os = "android")]
+            edge_to_edge: true,
+            #[cfg(target_os = "android")]
             notice: None,
             #[cfg(target_os = "android")]
             keep_screen_on: false,
@@ -481,6 +485,7 @@ enum SystemRequest {
     Network,
     Device,
     Haptic,
+    HapticSelection,
     Brightness,
     RestoreBrightness,
     SecureWindow,
@@ -515,6 +520,8 @@ enum Message {
     ToggleSystemBars,
     #[cfg(target_os = "android")]
     ToggleStatusIcons,
+    #[cfg(target_os = "android")]
+    ToggleEdgeToEdge,
     Insets(window::Insets),
     #[cfg(target_os = "android")]
     SetOrientation(iced::android::Orientation),
@@ -731,6 +738,19 @@ impl Counter {
                     iced::android::set_status_bar_dark_icons(self.dark_icons)
                         .err()
                         .map(|error| format!("状态栏图标切换失败: {error}"));
+            }
+            #[cfg(target_os = "android")]
+            Message::ToggleEdgeToEdge => {
+                self.edge_to_edge = !self.edge_to_edge;
+
+                self.platform_status =
+                    match iced::android::set_edge_to_edge(self.edge_to_edge) {
+                        Ok(()) if self.edge_to_edge => {
+                            String::from("贴边: 已开启")
+                        }
+                        Ok(()) => String::from("贴边: 已关闭"),
+                        Err(error) => format!("贴边切换失败: {error}"),
+                    };
             }
             Message::Insets(insets) => self.insets = insets,
             #[cfg(target_os = "android")]
@@ -1284,6 +1304,14 @@ impl Counter {
                         },
                         Message::ToggleStatusIcons,
                     ),
+                    (
+                        if self.edge_to_edge {
+                            "关闭贴边"
+                        } else {
+                            "开启贴边"
+                        },
+                        Message::ToggleEdgeToEdge,
+                    ),
                 ]),
                 button_grid(vec![
                     (
@@ -1429,6 +1457,10 @@ impl Counter {
                         ]),
                         button_grid(vec![
                             ("触感", Message::System(SystemRequest::Haptic)),
+                            (
+                                "选择触感",
+                                Message::System(SystemRequest::HapticSelection)
+                            ),
                             (
                                 "亮度 50%",
                                 Message::System(SystemRequest::Brightness)
@@ -1944,6 +1976,12 @@ impl Counter {
                 match android::haptic_feedback(android::HapticKind::Medium) {
                     Ok(()) => String::from("触感: 已触发"),
                     Err(error) => format!("触感失败: {error}"),
+                }
+            }
+            SystemRequest::HapticSelection => {
+                match android::haptic_feedback(android::HapticKind::Selection) {
+                    Ok(()) => String::from("选择触感: 已触发"),
+                    Err(error) => format!("选择触感失败: {error}"),
                 }
             }
             SystemRequest::Brightness => {
