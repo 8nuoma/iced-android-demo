@@ -752,7 +752,14 @@ impl Counter {
                         Err(error) => format!("贴边切换失败: {error}"),
                     };
             }
-            Message::Insets(insets) => self.insets = insets,
+            Message::Insets(insets) => {
+                #[cfg(target_os = "android")]
+                {
+                    log::info!("Insets changed: {insets:?}");
+                }
+
+                self.insets = insets;
+            }
             #[cfg(target_os = "android")]
             Message::SetOrientation(orientation) => {
                 let label = match orientation {
