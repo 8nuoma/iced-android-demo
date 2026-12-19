@@ -564,7 +564,21 @@ class IcedActivity : GameActivity() {
                 intent.type = MIME_IMAGE
             }
             try {
-                activity.startActivityForResult(intent, requestCode)
+                try {
+                    activity.startActivityForResult(intent, requestCode)
+                } catch (error: ActivityNotFoundException) {
+                    if (intent.action != ACTION_PICK_IMAGES) {
+                        throw error
+                    }
+
+                    // Devices without the photo picker module still have the
+                    // document picker; fall back to it.
+                    val fallback = Intent(Intent.ACTION_GET_CONTENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = MIME_IMAGE
+                    }
+                    activity.startActivityForResult(fallback, requestCode)
+                }
             } catch (error: ActivityNotFoundException) {
                 enqueueFailure("no image picker is available: ${error.message}")
             } catch (error: RuntimeException) {
