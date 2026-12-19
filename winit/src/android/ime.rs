@@ -357,52 +357,78 @@ impl Bridge {
         let vm = unsafe { JavaVM::from_raw(self.vm.get_java_vm_pointer()) }?;
         let mut env = vm.attach_current_thread()?;
 
-        let editable = env
-            .call_method(
-                edit_text.as_obj(),
-                "getText",
-                "()Landroid/text/Editable;",
-                &[],
-            )?
-            .l()?;
+        // The poll runs every 33 ms; without a local frame the returned
+        // Editable and String references accumulate until PushLocalFrame
+        // fails with OutOfMemoryError.
+        let events = env.with_local_frame(
+            crate::android::jni::LOCAL_FRAME_CAPACITY,
+            |env| -> Result<Vec<Event>, jni::errors::Error> {
+                let editable = env
+                    .call_method(
+                        edit_text.as_obj(),
+                        "getText",
+                        "()Landroid/text/Editable;",
+                        &[],
+                    )?
+                    .l()?;
 
-        let text_object = env
-            .call_method(&editable, "toString", "()Ljava/lang/String;", &[])?
-            .l()?;
+                let text_object = env
+                    .call_method(
+                        &editable,
+                        "toString",
+                        "()Ljava/lang/String;",
+                        &[],
+                    )?
+                    .l()?;
 
-        let text: String = env.get_string(&JString::from(text_object))?.into();
+                let text: String =
+                    env.get_string(&JString::from(text_object))?.into();
 
-        let selection_start = env
-            .call_method(edit_text.as_obj(), "getSelectionStart", "()I", &[])?
-            .i()?;
-        let selection_end = env
-            .call_method(edit_text.as_obj(), "getSelectionEnd", "()I", &[])?
-            .i()?;
+                let selection_start = env
+                    .call_method(
+                        edit_text.as_obj(),
+                        "getSelectionStart",
+                        "()I",
+                        &[],
+                    )?
+                    .i()?;
+                let selection_end = env
+                    .call_method(
+                        edit_text.as_obj(),
+                        "getSelectionEnd",
+                        "()I",
+                        &[],
+                    )?
+                    .i()?;
 
-        let composing_start = env
-            .call_static_method(
-                "android/view/inputmethod/BaseInputConnection",
-                "getComposingSpanStart",
-                "(Landroid/text/Spannable;)I",
-                &[JValue::Object(&editable)],
-            )?
-            .i()?;
-        let composing_end = env
-            .call_static_method(
-                "android/view/inputmethod/BaseInputConnection",
-                "getComposingSpanEnd",
-                "(Landroid/text/Spannable;)I",
-                &[JValue::Object(&editable)],
-            )?
-            .i()?;
+                let composing_start = env
+                    .call_static_method(
+                        "android/view/inputmethod/BaseInputConnection",
+                        "getComposingSpanStart",
+                        "(Landroid/text/Spannable;)I",
+                        &[JValue::Object(&editable)],
+                    )?
+                    .i()?;
+                let composing_end = env
+                    .call_static_method(
+                        "android/view/inputmethod/BaseInputConnection",
+                        "getComposingSpanEnd",
+                        "(Landroid/text/Spannable;)I",
+                        &[JValue::Object(&editable)],
+                    )?
+                    .i()?;
 
-        Ok(self.translate(
-            &text,
-            selection_start,
-            selection_end,
-            composing_start,
-            composing_end,
-        ))
+                Ok(self.translate(
+                    &text,
+                    selection_start,
+                    selection_end,
+                    composing_start,
+                    composing_end,
+                ))
+            },
+        )?;
+
+        Ok(events)
     }
 
     fn post(&self, action: UiAction) -> Result<(), String> {
@@ -839,50 +865,52 @@ fn load_helper(
     env: &mut JNIEnv<'_>,
     activity: &JObject<'_>,
 ) -> Result<GlobalRef, String> {
-    let parent = env
-        .call_method(
-            activity,
-            "getClassLoader",
-            "()Ljava/lang/ClassLoader;",
-            &[],
-        )
-        .map_err(|error| error.to_string())?
-        .l()
-        .map_err(|error| error.to_string())?;
+    let result: Result<GlobalRef, jni::errors::Error> = env.with_local_frame(
+        crate::android::jni::LOCAL_FRAME_CAPACITY,
+        |env| {
+            let parent = env
+                .call_method(
+                    activity,
+                    "getClassLoader",
+                    "()Ljava/lang/ClassLoader;",
+                    &[],
+                )?
+                .l()?;
 
-    let name = env
-        .new_string("rs.iced.ime.ImeBridge")
-        .map_err(|error| error.to_string())?;
+            let name = env.new_string("rs.iced.ime.ImeBridge")?;
 
-    let class = env
-        .call_method(
-            &parent,
-            "loadClass",
-            "(Ljava/lang/String;)Ljava/lang/Class;",
-            &[JValue::Object(&name)],
-        )
-        .map_err(|error| error.to_string())?
-        .l()
-        .map_err(|error| error.to_string())?;
+            let class = env
+                .call_method(
+                    &parent,
+                    "loadClass",
+                    "(Ljava/lang/String;)Ljava/lang/Class;",
+                    &[JValue::Object(&name)],
+                )?
+                .l()?;
 
-    let class = JClass::from(class);
+            let class = JClass::from(class);
 
-    env.register_native_methods(
-        &class,
-        &[NativeMethod {
-            name: "nativeRun".into(),
-            sig: "()V".into(),
-            fn_ptr: native_run as *const () as *mut std::ffi::c_void,
-        }],
-    )
-    .map_err(|error| error.to_string())?;
+            env.register_native_methods(
+                &class,
+                &[NativeMethod {
+                    name: "nativeRun".into(),
+                    sig: "()V".into(),
+                    fn_ptr: native_run as *const () as *mut std::ffi::c_void,
+                }],
+            )?;
 
-    let runnable = env
-        .call_static_method(&class, "runnable", "()Ljava/lang/Runnable;", &[])
-        .map_err(|error| error.to_string())?
-        .l()
-        .map_err(|error| error.to_string())?;
+            let runnable = env
+                .call_static_method(
+                    &class,
+                    "runnable",
+                    "()Ljava/lang/Runnable;",
+                    &[],
+                )?
+                .l()?;
 
-    env.new_global_ref(runnable)
-        .map_err(|error| error.to_string())
+            env.new_global_ref(runnable)
+        },
+    );
+
+    result.map_err(|error| error.to_string())
 }

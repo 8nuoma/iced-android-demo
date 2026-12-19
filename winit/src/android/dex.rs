@@ -10,38 +10,52 @@ pub(crate) fn load_runnable(
     activity: &JObject<'_>,
     class: &str,
 ) -> Result<GlobalRef, String> {
-    let parent = env
-        .call_method(
-            activity,
-            "getClassLoader",
-            "()Ljava/lang/ClassLoader;",
-            &[],
-        )
-        .map_err(|error| error.to_string())?
-        .l()
-        .map_err(|error| error.to_string())?;
+    // These references are only needed until the GlobalRef is created; keep
+    // them in a local frame so re-entering the runtime does not accumulate
+    // them on the event-loop thread.
+    let result: Result<GlobalRef, jni::errors::Error> = env.with_local_frame(
+        crate::android::jni::LOCAL_FRAME_CAPACITY,
+        |env| {
+            let parent = env
+                .call_method(
+                    activity,
+                    "getClassLoader",
+                    "()Ljava/lang/ClassLoader;",
+                    &[],
+                )?
+                .l()?;
 
-    let name = env.new_string(class).map_err(|error| error.to_string())?;
+            let name = env.new_string(class)?;
 
-    let class = env
-        .call_method(
-            &parent,
-            "loadClass",
-            "(Ljava/lang/String;)Ljava/lang/Class;",
-            &[JValue::Object(&name)],
-        )
-        .map_err(|error| error.to_string())?
-        .l()
-        .map_err(|error| error.to_string())?;
+            let class = env
+                .call_method(
+                    &parent,
+                    "loadClass",
+                    "(Ljava/lang/String;)Ljava/lang/Class;",
+                    &[JValue::Object(&name)],
+                )?
+                .l()?;
 
-    let class = JClass::from(class);
+            if class.is_null() {
+                return Err(jni::errors::Error::NullPtr(
+                    "the class loader returned null",
+                ));
+            }
 
-    let runnable = env
-        .call_static_method(&class, "runnable", "()Ljava/lang/Runnable;", &[])
-        .map_err(|error| error.to_string())?
-        .l()
-        .map_err(|error| error.to_string())?;
+            let class = JClass::from(class);
 
-    env.new_global_ref(runnable)
-        .map_err(|error| error.to_string())
+            let runnable = env
+                .call_static_method(
+                    &class,
+                    "runnable",
+                    "()Ljava/lang/Runnable;",
+                    &[],
+                )?
+                .l()?;
+
+            env.new_global_ref(runnable)
+        },
+    );
+
+    result.map_err(|error| error.to_string())
 }

@@ -92,37 +92,40 @@ fn load_bridge_class(
     env: &mut JNIEnv<'_>,
     activity: &JObject<'_>,
 ) -> Result<GlobalRef, String> {
-    let loader = env
-        .call_method(
-            activity,
-            "getClassLoader",
-            "()Ljava/lang/ClassLoader;",
-            &[],
-        )
-        .map_err(|error| error.to_string())?
-        .l()
-        .map_err(|error| error.to_string())?;
+    let result: Result<GlobalRef, jni::errors::Error> = env.with_local_frame(
+        crate::android::jni::LOCAL_FRAME_CAPACITY,
+        |env| {
+            let loader = env
+                .call_method(
+                    activity,
+                    "getClassLoader",
+                    "()Ljava/lang/ClassLoader;",
+                    &[],
+                )?
+                .l()?;
 
-    let name = env
-        .new_string(BRIDGE_CLASS)
-        .map_err(|error| error.to_string())?;
+            let name = env.new_string(BRIDGE_CLASS)?;
 
-    let class = env
-        .call_method(
-            &loader,
-            "loadClass",
-            "(Ljava/lang/String;)Ljava/lang/Class;",
-            &[JValue::Object(&name)],
-        )
-        .map_err(|error| error.to_string())?
-        .l()
-        .map_err(|error| error.to_string())?;
+            let class = env
+                .call_method(
+                    &loader,
+                    "loadClass",
+                    "(Ljava/lang/String;)Ljava/lang/Class;",
+                    &[JValue::Object(&name)],
+                )?
+                .l()?;
 
-    if class.is_null() {
-        return Err(String::from("the class loader returned null"));
-    }
+            if class.is_null() {
+                return Err(jni::errors::Error::NullPtr(
+                    "the class loader returned null",
+                ));
+            }
 
-    env.new_global_ref(class).map_err(|error| error.to_string())
+            env.new_global_ref(class)
+        },
+    );
+
+    result.map_err(|error| error.to_string())
 }
 
 /// Called from the render thread every redraw; the payload is compared before
@@ -153,30 +156,33 @@ pub(crate) fn publish(nodes: &[Node]) {
         }
     };
 
-    let text = match env.new_string(&payload) {
-        Ok(text) => text,
-        Err(error) => {
-            let _ = env.exception_clear();
-            log::warn!(
-                "Android accessibility: cannot build the node payload: {error}"
-            );
-            return;
-        }
-    };
-
     // SAFETY: the bridge owns the global class reference; this handle borrows
     // it for the call.
     let class = unsafe {
         JClass::from(JObject::from_raw(bridge.class.as_obj().as_raw()))
     };
 
-    match env.call_static_method(
-        &class,
-        "setNodes",
-        "(Ljava/lang/String;)V",
-        &[JValue::Object(&text)],
-    ) {
-        Ok(_) => bridge.published = payload,
+    // The payload string is a local reference; publish runs from every upload
+    // frame, so it must live inside a local frame or the thread's reference
+    // table fills up and PushLocalFrame starts failing with OutOfMemoryError.
+    let result: Result<(), jni::errors::Error> = env.with_local_frame(
+        crate::android::jni::LOCAL_FRAME_CAPACITY,
+        |env| {
+            let text = env.new_string(&payload)?;
+
+            let _ = env.call_static_method(
+                &class,
+                "setNodes",
+                "(Ljava/lang/String;)V",
+                &[JValue::Object(&text)],
+            )?;
+
+            Ok(())
+        },
+    );
+
+    match result {
+        Ok(()) => bridge.published = payload,
         Err(error) => {
             let _ = env.exception_clear();
 
@@ -246,8 +252,15 @@ pub(crate) fn take_activation() -> Option<(f64, f64)> {
         return None;
     }
 
-    let text: String = match env.get_string(&JString::from(value)) {
-        Ok(text) => text.into(),
+    let value = JString::from(value);
+    let text: Result<String, _> = env.get_string(&value).map(Into::into);
+    if let Err(error) = env.delete_local_ref(value) {
+        log::debug!(
+            "Android accessibility: cannot release the click reference: {error}"
+        );
+    }
+    let text = match text {
+        Ok(text) => text,
         Err(error) => {
             log::debug!(
                 "Android accessibility: cannot read the accessibility click: {error}"
@@ -342,8 +355,15 @@ pub(crate) fn take_scroll() -> Option<(f64, f64, f64)> {
         return None;
     }
 
-    let text: String = match env.get_string(&JString::from(value)) {
-        Ok(text) => text.into(),
+    let value = JString::from(value);
+    let text: Result<String, _> = env.get_string(&value).map(Into::into);
+    if let Err(error) = env.delete_local_ref(value) {
+        log::debug!(
+            "Android accessibility: cannot release the scroll reference: {error}"
+        );
+    }
+    let text = match text {
+        Ok(text) => text,
         Err(error) => {
             log::debug!(
                 "Android accessibility: cannot read the accessibility scroll: {error}"
@@ -451,8 +471,15 @@ pub(crate) fn take_text() -> Option<String> {
         return None;
     }
 
-    let text: String = match env.get_string(&JString::from(value)) {
-        Ok(text) => text.into(),
+    let value = JString::from(value);
+    let text: Result<String, _> = env.get_string(&value).map(Into::into);
+    if let Err(error) = env.delete_local_ref(value) {
+        log::debug!(
+            "Android accessibility: cannot release the text reference: {error}"
+        );
+    }
+    let text = match text {
+        Ok(text) => text,
         Err(error) => {
             log::debug!(
                 "Android accessibility: cannot read the accessibility text: {error}"
