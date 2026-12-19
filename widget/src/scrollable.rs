@@ -834,7 +834,6 @@ where
             if matches!(
                 event,
                 Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left))
-                    | Event::Touch(touch::Event::FingerLost { .. })
             ) {
                 state.interaction = Interaction::None;
                 return;
@@ -921,24 +920,44 @@ where
                 }
                 Event::Touch(event) => {
                     match event {
-                        touch::Event::FingerPressed { position, .. } => {
+                        touch::Event::FingerPressed {
+                            id, position, ..
+                        } => {
                             if !bounds.contains(*position) {
+                                return;
+                            }
+
+                            // A second finger must not take over a drag that
+                            // is already moving the content.
+                            if matches!(
+                                state.interaction,
+                                Interaction::TouchScrolling { .. }
+                            ) {
                                 return;
                             }
 
                             state.touch_velocity = Vector::ZERO;
                             state.last_touch_at = Some(Instant::now());
 
-                            state.interaction =
-                                Interaction::TouchScrolling(*position);
+                            state.interaction = Interaction::TouchScrolling {
+                                position: *position,
+                                finger: *id,
+                            };
                         }
-                        touch::Event::FingerMoved { position, .. } => {
-                            let Interaction::TouchScrolling(
-                                scroll_box_touched_at,
-                            ) = state.interaction
+                        touch::Event::FingerMoved { id, position, .. } => {
+                            let Interaction::TouchScrolling {
+                                position: scroll_box_touched_at,
+                                finger,
+                            } = state.interaction
                             else {
                                 return;
                             };
+
+                            // Only the finger that started the drag moves it;
+                            // movements of any other finger are ignored.
+                            if *id != finger {
+                                return;
+                            }
 
                             let cursor_position = *position;
 
@@ -979,8 +998,10 @@ where
                                 content_bounds,
                             );
 
-                            state.interaction =
-                                Interaction::TouchScrolling(cursor_position);
+                            state.interaction = Interaction::TouchScrolling {
+                                position: cursor_position,
+                                finger,
+                            };
 
                             // TODO: bubble up touch movements if not consumed.
                             let _ = notify_scroll(
@@ -991,14 +1012,17 @@ where
                                 shell,
                             );
                         }
-                        touch::Event::FingerLifted { .. } => {
+                        touch::Event::FingerLifted { id, .. } => {
                             // The platform can deliver the lift twice; only the
                             // first one still sees the drag in progress and
                             // starts the fling.
-                            if !matches!(
-                                state.interaction,
-                                Interaction::TouchScrolling(_)
-                            ) {
+                            let Interaction::TouchScrolling { finger, .. } =
+                                state.interaction
+                            else {
+                                return;
+                            };
+
+                            if *id != finger {
                                 return;
                             }
 
@@ -1015,6 +1039,7 @@ where
                                 state.interaction = Interaction::Fling {
                                     velocity,
                                     last_frame: None,
+                                    finger,
                                 };
 
                                 shell.request_redraw();
@@ -1022,7 +1047,20 @@ where
                                 state.interaction = Interaction::None;
                             }
                         }
-                        touch::Event::FingerLost { .. } => {
+                        touch::Event::FingerLost { id, .. } => {
+                            // Losing a finger that does not own the gesture
+                            // must not cancel the drag or the fling it began.
+                            if let Interaction::TouchScrolling {
+                                finger, ..
+                            }
+                            | Interaction::Fling { finger, .. } =
+                                state.interaction
+                            {
+                                if *id != finger {
+                                    return;
+                                }
+                            }
+
                             state.last_touch_at = None;
                             state.touch_velocity = Vector::ZERO;
                             state.interaction = Interaction::None;
@@ -1142,6 +1180,7 @@ where
                     if let Interaction::Fling {
                         velocity,
                         last_frame,
+                        finger,
                     } = state.interaction
                     {
                         if last_frame == Some(*now) {
@@ -1177,6 +1216,7 @@ where
                             state.interaction = Interaction::Fling {
                                 velocity: decayed,
                                 last_frame: Some(*now),
+                                finger,
                             };
 
                             shell.request_redraw();
@@ -1759,11 +1799,15 @@ enum Interaction {
     None,
     YScrollerGrabbed(f32),
     XScrollerGrabbed(f32),
-    TouchScrolling(Point),
+    TouchScrolling {
+        position: Point,
+        finger: touch::Finger,
+    },
     /// Inertial scrolling after the finger left the surface.
     Fling {
         velocity: Vector,
         last_frame: Option<Instant>,
+        finger: touch::Finger,
     },
     AutoScrolling {
         origin: Point,
