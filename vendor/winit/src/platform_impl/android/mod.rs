@@ -438,6 +438,16 @@ impl<T: 'static> EventLoop<T> {
                 let device_id =
                     event::DeviceId(DeviceId(motion_event.device_id()));
 
+                // GameActivity reports MotionEvent positions in screen
+                // coordinates. A non edge-to-edge window's surface is offset
+                // by the content rect, so subtract that origin to make the
+                // window-local positions match what iced draws.
+                let content_rect = android_app.content_rect();
+                let content_origin = (
+                    content_rect.left as f32,
+                    content_rect.top as f32,
+                );
+
                 // A stylus or a mouse reports movement without touching as
                 // hover events; converting them keeps the pointer usable on
                 // tablets and foldables with a pen.
@@ -446,8 +456,8 @@ impl<T: 'static> EventLoop<T> {
                         let pointer = motion_event
                             .pointer_at_index(motion_event.pointer_index());
                         let position = PhysicalPosition {
-                            x: pointer.x() as _,
-                            y: pointer.y() as _,
+                            x: (pointer.x() - content_origin.0) as _,
+                            y: (pointer.y() - content_origin.1) as _,
                         };
                         let event = event::Event::WindowEvent {
                             window_id,
@@ -546,8 +556,8 @@ impl<T: 'static> EventLoop<T> {
 
                     for pointer in pointers {
                         let location = PhysicalPosition {
-                            x: pointer.x() as _,
-                            y: pointer.y() as _,
+                            x: (pointer.x() - content_origin.0) as _,
+                            y: (pointer.y() - content_origin.1) as _,
                         };
                         trace!(
                             "Input event {device_id:?}, {phase:?}, loc={location:?}, \
