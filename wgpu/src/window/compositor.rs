@@ -111,6 +111,18 @@ impl Compositor {
 
         log::info!("Selected: {:#?}", adapter.get_info());
 
+        // Some GLES shader compilers reject the MSAA resolve pipeline, which
+        // would turn on the GL fallback into a startup panic. Triangle
+        // antialiasing is optional; skip it there.
+        let antialiasing = if cfg!(target_os = "android")
+            && adapter.get_info().backend == wgpu::Backend::Gl
+        {
+            log::warn!("GL backend on Android: disabling MSAA antialiasing");
+            None
+        } else {
+            settings.antialiasing
+        };
+
         let (format, alpha_mode) = compatible_surface
             .as_ref()
             .and_then(|surface| {
@@ -166,6 +178,9 @@ impl Compositor {
             "Selected format: {format:?} with alpha mode: {alpha_mode:?}"
         );
 
+        let max_inter_stage_shader_components =
+            adapter.limits().max_inter_stage_shader_components;
+
         #[cfg(target_arch = "wasm32")]
         let limits = [wgpu::Limits::downlevel_webgl2_defaults()
             .using_resolution(adapter.limits())];
@@ -187,6 +202,10 @@ impl Compositor {
         let limits = limits.into_iter().map(|limits| wgpu::Limits {
             max_bind_groups: 2,
             max_non_sampler_bindings: 2048,
+            // The gradient shader needs 37 inter-stage components, more than
+            // the downlevel default of 31. Ask for what the adapter supports;
+            // GLES 3.0 guarantees at least 60.
+            max_inter_stage_shader_components,
             ..limits
         });
 
@@ -214,7 +233,7 @@ impl Compositor {
                         device,
                         queue,
                         format,
-                        settings.antialiasing,
+                        antialiasing,
                         shell,
                     );
 
