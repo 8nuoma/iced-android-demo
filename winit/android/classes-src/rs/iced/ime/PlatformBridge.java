@@ -31,6 +31,8 @@ public final class PlatformBridge implements Runnable {
 
     private static final int RESULT_SERVICE_UNAVAILABLE = -2;
 
+    private static final int RESULT_NOTIFICATIONS_DISABLED = -7;
+
     // Sentinel for "no orientation change pending".
     private static final int NO_PENDING_ORIENTATION = Integer.MIN_VALUE;
 
@@ -158,6 +160,10 @@ public final class PlatformBridge implements Runnable {
 
         if (manager == null) {
             return RESULT_SERVICE_UNAVAILABLE;
+        }
+
+        if (!manager.areNotificationsEnabled()) {
+            return RESULT_NOTIFICATIONS_DISABLED;
         }
 
         manager.createNotificationChannel(

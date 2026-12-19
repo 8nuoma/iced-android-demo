@@ -34,6 +34,8 @@ class NotificationBridge private constructor() {
 
         private const val RESULT_REJECTED = -6
 
+        private const val RESULT_NOTIFICATIONS_DISABLED = -7
+
         private const val IMPORTANCE_UNSPECIFIED = -1000
 
         // FLAG_IMMUTABLE is required from API 31; UPDATE_CURRENT keeps a reposted intent current.
@@ -91,6 +93,11 @@ class NotificationBridge private constructor() {
             val manager = current.getSystemService(Context.NOTIFICATION_SERVICE)
                 as? NotificationManager
                 ?: return RESULT_NO_SERVICE
+
+            if (!manager.areNotificationsEnabled()) {
+                Log.w(TAG, "notifications are disabled; notification $id not posted")
+                return RESULT_NOTIFICATIONS_DISABLED
+            }
 
             val channelImportance =
                 if (importance == IMPORTANCE_UNSPECIFIED) {

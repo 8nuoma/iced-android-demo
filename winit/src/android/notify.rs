@@ -23,6 +23,7 @@ const NOTIFICATION_CLASS: &str = "rs.iced.notify.NotificationBridge";
 const RECEIVER_CLASS: &str = "rs.iced.notify.ActionReceiver";
 const RESULT_OK: i32 = 0;
 const RESULT_NO_CONTEXT: i32 = -1;
+const RESULT_NOTIFICATIONS_DISABLED: i32 = -7;
 const POST_SIGNATURE: &str = "(ILjava/lang/String;Ljava/lang/String;ILjava/lang/String;\
                               Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;\
                               [Ljava/lang/String;[IILjava/lang/String;Ljava/lang/String;)I";
@@ -170,14 +171,15 @@ pub(crate) fn init(app: AndroidApp) {
     }
 }
 
-/// Reposting `id` replaces the notification and updates its intents. A denied
-/// `POST_NOTIFICATIONS` is dropped silently and is not an error.
+/// Reposting `id` replaces the notification and updates its intents. When the
+/// application cannot show notifications (for example a denied
+/// `POST_NOTIFICATIONS`), the call is rejected instead of silently dropped.
 ///
 /// # Errors
 ///
 /// [`PlatformError::Rejected`] when the channel id or name is empty, the
-/// importance is unsupported, the deep link has no handler, or the platform
-/// refuses the notification.
+/// importance is unsupported, the deep link has no handler, notifications are
+/// disabled, or the platform refuses the notification.
 pub fn notify(
     id: i32,
     spec: &NotificationSpec<'_>,
@@ -303,6 +305,9 @@ pub fn notify(
             Ok(())
         }
         RESULT_NO_CONTEXT => Err(PlatformError::NotRunning),
+        RESULT_NOTIFICATIONS_DISABLED => Err(PlatformError::Rejected(
+            String::from("notifications are disabled for this application"),
+        )),
         code => Err(PlatformError::Rejected(format!(
             "the platform could not post the notification (code {code})"
         ))),

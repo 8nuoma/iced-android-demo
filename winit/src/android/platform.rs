@@ -21,6 +21,8 @@ use crate::android::jni::{
 static BRIDGE: Mutex<Option<Bridge>> = Mutex::new(None);
 static UI_BRIDGE: Mutex<Option<GlobalRef>> = Mutex::new(None);
 
+const RESULT_NOTIFICATIONS_DISABLED: i32 = -7;
+
 struct Bridge {
     vm: JavaVM,
     app: AndroidApp,
@@ -266,12 +268,13 @@ pub fn vibrate(milliseconds: u32) -> Result<(), PlatformError> {
     }
 }
 
-/// Posts a notification; Android 13+ requires `POST_NOTIFICATIONS`.
+/// Posts a notification; Android 13+ requires `POST_NOTIFICATIONS`. When the
+/// application cannot show notifications, the call is rejected.
 ///
 /// # Errors
 ///
-/// [`PlatformError::Rejected`] when the activity is gone or the notification
-/// service refuses the call.
+/// [`PlatformError::Rejected`] when the activity is gone, notifications are
+/// disabled, or the notification service refuses the call.
 pub fn notify_simple(
     id: i32,
     title: &str,
@@ -311,6 +314,10 @@ pub fn notify_simple(
 
     if code == 0 {
         Ok(())
+    } else if code == RESULT_NOTIFICATIONS_DISABLED {
+        Err(PlatformError::Rejected(String::from(
+            "notifications are disabled for this application",
+        )))
     } else {
         Err(PlatformError::Rejected(format!(
             "the platform could not post the notification (code {code})"
