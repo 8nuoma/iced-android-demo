@@ -641,8 +641,12 @@ fn record(event: &ActivityEvent) {
         | ActivityEventKind::ConfigurationChanged
         | ActivityEventKind::Back
         | ActivityEventKind::Resumed
-        | ActivityEventKind::Failure
         | ActivityEventKind::DragDrop => {}
+        ActivityEventKind::Failure => {
+            // A Java-side failure is the response to a pending request.
+            // Releasing it here stops the 250 ms poll before the timeout.
+            resolve_pending();
+        }
         ActivityEventKind::TrimMemory => {
             // The level is this event's only content.
             log::info!("Android activity: memory trim level {}", event.level);
