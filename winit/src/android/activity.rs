@@ -86,6 +86,8 @@ pub struct ActivityResult {
     pub result: i32,
     /// URI the activity returned, if any.
     pub data: Option<String>,
+    /// URIs returned by a multi-item picker, in the platform's order.
+    pub uris: Vec<String>,
     /// Text extra the activity returned, if any.
     pub text: Option<String>,
     /// Intent flags carried by the result, `0` if it had none.
@@ -616,6 +618,7 @@ fn record(event: &ActivityEvent) {
                 request: event.request,
                 result: event.result,
                 data: event.data.clone(),
+                uris: event.uris.clone(),
                 text: event.text.clone(),
                 flags: event.flags,
             };
@@ -641,8 +644,12 @@ fn record(event: &ActivityEvent) {
         | ActivityEventKind::ConfigurationChanged
         | ActivityEventKind::Back
         | ActivityEventKind::Resumed
-        | ActivityEventKind::Failure
         | ActivityEventKind::DragDrop => {}
+        ActivityEventKind::Failure => {
+            // A Java-side failure is the response to a pending request.
+            // Releasing it here stops the 250 ms poll before the timeout.
+            resolve_pending();
+        }
         ActivityEventKind::TrimMemory => {
             // The level is this event's only content.
             log::info!("Android activity: memory trim level {}", event.level);

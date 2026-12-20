@@ -6,7 +6,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
-use android_activity::input::{InputEvent, KeyAction, Keycode, MotionAction};
+use android_activity::input::{
+    Button, InputEvent, KeyAction, Keycode, MotionAction,
+};
 use android_activity::{
     AndroidApp, AndroidAppWaker, ConfigurationRef, InputStatus, MainEvent, Rect,
 };
@@ -389,21 +391,22 @@ impl<T: 'static> EventLoop<T> {
         // native window, and drawing there would only fail.
         let has_surface = self.android_app.native_window().is_some();
 
-        if self.running && resized {
-            let size = if let Some(native_window) =
+        if resized {
+            if let Some(native_window) =
                 self.android_app.native_window().as_ref()
             {
-                let width = native_window.width() as _;
-                let height = native_window.height() as _;
-                PhysicalSize::new(width, height)
-            } else {
-                PhysicalSize::new(0, 0)
-            };
-            let event = event::Event::WindowEvent {
-                window_id: window::WindowId(WindowId),
-                event: event::WindowEvent::Resized(size),
-            };
-            callback(event, self.window_target());
+                let width = native_window.width();
+                let height = native_window.height();
+
+                if width > 0 && height > 0 {
+                    let size = PhysicalSize::new(width as _, height as _);
+                    let event = event::Event::WindowEvent {
+                        window_id: window::WindowId(WindowId),
+                        event: event::WindowEvent::Resized(size),
+                    };
+                    callback(event, self.window_target());
+                }
+            }
         }
 
         pending_redraw |= self.redraw_flag.get_and_reset();
@@ -484,17 +487,14 @@ impl<T: 'static> EventLoop<T> {
                         } else {
                             event::ElementState::Released
                         };
-                        let buttons = motion_event.button_state();
-                        let button = if buttons.secondary() {
-                            event::MouseButton::Right
-                        } else if buttons.teriary() {
-                            event::MouseButton::Middle
-                        } else if buttons.back() {
-                            event::MouseButton::Back
-                        } else if buttons.forward() {
-                            event::MouseButton::Forward
-                        } else {
-                            event::MouseButton::Left
+                        let button = match motion_event.action_button() {
+                            Button::Secondary | Button::StylusSecondary => {
+                                event::MouseButton::Right
+                            }
+                            Button::Tertiary => event::MouseButton::Middle,
+                            Button::Back => event::MouseButton::Back,
+                            Button::Forward => event::MouseButton::Forward,
+                            _ => event::MouseButton::Left,
                         };
 
                         let event = event::Event::WindowEvent {
