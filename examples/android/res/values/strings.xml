@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Default (English) labels; res/values-zh-rCN overrides them. -->
+    <string name="shortcut_share">Share text</string>
+    <string name="shortcut_share_long">Open and share a piece of text</string>
+    <string name="shortcut_pip">Picture in picture</string>
+    <string name="shortcut_pip_long">Keep running in a small window</string>
+
+    <!-- Home-screen widget. The title is the product name, so it stays in
+         English on every locale; the hint is localised. -->
+    <string name="widget_title" translatable="false">iced on Android</string>
+    <string name="widget_hint">Tap to open the app</string>
+</resources>

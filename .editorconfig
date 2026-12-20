@@ -1,0 +1,25 @@
+# Editor defaults for this repository, matching Nerva Coding Standard
+# 27-Kotlin §5.5 (Google's Kotlin style guide values) and the Rust/Java style
+# already used here. Tools read this file; humans do not argue about it.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+# Kotlin follows Google's Android Kotlin style guide: 4 spaces, 100 columns.
+# The code style name is ktlint's closest match to it, and the ktlint check in
+# tools/ktlint-check.ps1 reads this section.
+[*.{kt,kts}]
+max_line_length = 100
+ktlint_code_style = android_studio
+
+[*.md]
+trim_trailing_whitespace = false
+
+[*.{yml,yaml}]
+indent_size = 2

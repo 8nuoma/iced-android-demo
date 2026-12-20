@@ -1,0 +1,53 @@
+# detekt configuration for the Kotlin bridge sources.
+#
+# The rule set is detekt's default with three deliberate adjustments, each one a
+# property of this code rather than a preference:
+#
+# - The JNI entry points return result codes, so a function with several early
+#   returns is the clearest form; ReturnCount is raised (not disabled) so a
+#   runaway function still gets caught.
+# - Protocol constants (intent actions, result codes, request codes) are
+#   meaningful numbers that a named constant would only restate; MagicNumber is
+#   off for that reason.
+# - The bridges are wide by design: one class per platform service keeps a single
+#   JNI boundary, so the file-level function count is raised rather than split
+#   artificially.
+#
+# Everything else runs with detekt's defaults. The committed baseline freezes the
+# findings that existed when the rules first ran (the Kotlin migration). Every
+# baseline entry is a NERVA-E exemption (NERVA-E-001 ... NERVA-E-029; NERVA-E-030
+# was fixed and retired): a code review exemption that is valid only with a
+# written reason and an expiry date. docs/exemptions.md records one reason and
+# one expiry (2027-06-11) per active entry. A new finding fails
+# `tools/detekt-check.ps1`; adding an entry to the baseline requires a matching
+# NERVA-E row there, and an expired entry is fixed or re-reviewed, not left
+# frozen.
+
+build:
+  maxIssues: 0
+
+complexity:
+  LongMethod:
+    threshold: 150
+  LongParameterList:
+    functionThreshold: 10
+    # The accessibility Node mirrors the wire record the native side sends; one
+    # parameter per field keeps the parse and the constructor in the same order,
+    # so a raised threshold is clearer than a grouping type that would only
+    # restate the payload.
+    constructorThreshold: 12
+  TooManyFunctions:
+    thresholdInFiles: 40
+    # The audio service is one class on purpose: the session, the player, the
+    # foreground notification and the browser-resumption callbacks share the
+    # same lifecycle and release order, so splitting them would spread one
+    # contract over several files.
+    thresholdInClasses: 45
+
+style:
+  MagicNumber:
+    active: false
+  ReturnCount:
+    max: 6
+  MaxLineLength:
+    maxLineLength: 100

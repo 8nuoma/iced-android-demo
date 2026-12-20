@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Static shortcuts offered by the launcher. Each one reuses the demo's deep
+     link scheme, so the activity receives it through the same onNewIntent path
+     as any other link; no extra intent format has to be handled. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="share"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_share"
+        android:shortcutLongLabel="@string/shortcut_share_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="iceddemo://shortcut/share" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="pip"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_pip"
+        android:shortcutLongLabel="@string/shortcut_pip_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="iceddemo://shortcut/pip" />
+    </shortcut>
+</shortcuts>

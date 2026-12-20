@@ -1,0 +1,35 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>ComplexCondition:NotificationBridge.kt$NotificationBridge.Companion$channelId.isNullOrEmpty() || channelName.isNullOrEmpty() || title == null || body == null</ID>
+    <ID>CyclomaticComplexMethod:NotificationBridge.kt$NotificationBridge.Companion$@JvmStatic fun post( id: Int, channelId: String?, channelName: String?, importance: Int, title: String?, body: String?, deepLink: String?, group: String?, actionLabels: Array&lt;String?&gt;?, actionIds: IntArray? ): Int</ID>
+    <ID>CyclomaticComplexMethod:UriAccess.kt$fun readToFile(activity: Activity?, uri: String?, targetPath: String?): Long</ID>
+    <ID>InstanceOfCheckForException:NotificationBridge.kt$NotificationBridge.Companion$error is IllegalArgumentException</ID>
+    <ID>InstanceOfCheckForException:NotificationBridge.kt$NotificationBridge.Companion$error is SecurityException</ID>
+    <ID>LongParameterList:NotificationBridge.kt$NotificationBridge.Companion$( id: Int, channelId: String?, channelName: String?, importance: Int, title: String?, body: String?, deepLink: String?, group: String?, actionLabels: Array&lt;String?&gt;?, actionIds: IntArray? )</ID>
+    <ID>NestedBlockDepth:AccessibilityBridge.kt$AccessibilityBridge.Companion$private fun parse(text: String): Array&lt;Node&gt;</ID>
+    <ID>NestedBlockDepth:UriAccess.kt$fun displayName(activity: Activity?, uri: String?): String?</ID>
+    <ID>NestedBlockDepth:UriAccess.kt$fun size(activity: Activity?, uri: String?): Long</ID>
+    <ID>ReturnCount:NotificationBridge.kt$NotificationBridge.Companion$@JvmStatic fun post( id: Int, channelId: String?, channelName: String?, importance: Int, title: String?, body: String?, deepLink: String?, group: String?, actionLabels: Array&lt;String?&gt;?, actionIds: IntArray? ): Int</ID>
+    <ID>ReturnCount:PhotoCapture.kt$fun prepare(activity: Activity?, path: String?, request: Int): String?</ID>
+    <ID>ReturnCount:UriAccess.kt$fun displayName(activity: Activity?, uri: String?): String?</ID>
+    <ID>ReturnCount:UriAccess.kt$fun readToFile(activity: Activity?, uri: String?, targetPath: String?): Long</ID>
+    <ID>ReturnCount:UriAccess.kt$fun writeBytes(activity: Activity?, uri: String?, data: ByteArray?): Long</ID>
+    <ID>SwallowedException:AudioService.kt$AudioService$e: IllegalStateException</ID>
+    <ID>TooGenericExceptionCaught:IcedActivity.kt$IcedActivity$error: RuntimeException</ID>
+    <ID>TooGenericExceptionCaught:IcedActivity.kt$IcedActivity.CreateDocumentAction$error: RuntimeException</ID>
+    <ID>TooGenericExceptionCaught:IcedActivity.kt$IcedActivity.EnterPictureInPictureAction$error: RuntimeException</ID>
+    <ID>TooGenericExceptionCaught:IcedActivity.kt$IcedActivity.ExitPictureInPictureAction$error: RuntimeException</ID>
+    <ID>TooGenericExceptionCaught:IcedActivity.kt$IcedActivity.OpenAppSettingsAction$error: RuntimeException</ID>
+    <ID>TooGenericExceptionCaught:IcedActivity.kt$IcedActivity.OpenDocumentAction$error: RuntimeException</ID>
+    <ID>TooGenericExceptionCaught:IcedActivity.kt$IcedActivity.PickImageAction$error: RuntimeException</ID>
+    <ID>TooGenericExceptionCaught:IcedActivity.kt$IcedActivity.RequestPermissionsAction$error: RuntimeException</ID>
+    <ID>TooGenericExceptionCaught:IcedActivity.kt$IcedActivity.SetPictureInPictureActionsAction$error: RuntimeException</ID>
+    <ID>TooGenericExceptionCaught:NotificationBridge.kt$NotificationBridge.Companion$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:PhotoCapture.kt$CameraLaunch$error: RuntimeException</ID>
+    <ID>TooGenericExceptionCaught:PhotoCapture.kt$error: RuntimeException</ID>
+    <ID>TooGenericExceptionCaught:UriAccess.kt$error: RuntimeException</ID>
+    <ID>TooManyFunctions:AudioService.kt$AudioService : ServiceOnAudioFocusChangeListener</ID>
+  </CurrentIssues>
+</SmellBaseline>

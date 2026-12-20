@@ -1,0 +1,57 @@
+[package]
+name = "music_player"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "music_player"
+path = "src/main.rs"
+required-features = ["desktop"]
+
+[features]
+default = []
+desktop = []
+
+[dependencies]
+iced.workspace = true
+iced.default-features = false
+iced.features = [
+    "wgpu",
+    "image",
+    "svg",
+    "canvas",
+    "thread-pool",
+    # `iced::time::every` only exists for the smol, tokio and wasm backends.
+    "smol",
+    "fira-sans",
+]
+
+[target.'cfg(target_os = "android")'.dependencies]
+winit.workspace = true
+winit.features = ["android-game-activity"]
+android_logger = "0.14"
+log = "0.4"
+jni = "0.21"
+ndk-context = "0.1"
+
+[package.metadata.android]
+package = "rs.iced.music_player"
+apk_name = "iced-music-player"
+build_targets = ["aarch64-linux-android", "armv7-linux-androideabi", "x86_64-linux-android"]
+# The bridge targets the same SDK range as the demo; a lower target makes
+# apktool link against an older framework that lacks modern manifest attributes.
+min_sdk_version = 26
+target_sdk_version = 35
+
+[package.metadata.android.signing.release]
+path = "release.keystore"
+keystore_password = "iced-android-demo"
+key_alias = "iced-android-demo"
+key_password = "iced-android-demo"
+
+[lints]
+workspace = true
