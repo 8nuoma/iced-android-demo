@@ -596,7 +596,7 @@ impl Ui {
                     JValue::Long(delay.as_millis() as i64),
                 ],
             )
-            .and_then(|value| value.z());
+            .and_then(jni::objects::JValueGen::z);
 
         match scheduled {
             Ok(true) => {
