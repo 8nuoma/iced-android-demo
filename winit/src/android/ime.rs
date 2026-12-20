@@ -8,7 +8,7 @@
 
 use std::collections::VecDeque;
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use jni::objects::{GlobalRef, JClass, JObject, JString, JValue};
 use jni::{JNIEnv, JavaVM, NativeMethod};
@@ -89,6 +89,7 @@ pub(crate) fn init(app: AndroidApp) {
                 input_method: None,
                 runnable: Some(runnable),
                 actions: VecDeque::new(),
+                delayed_show: None,
                 ready: false,
                 failed: false,
             });
@@ -498,6 +499,7 @@ struct Ui {
     input_method: Option<GlobalRef>,
     runnable: Option<GlobalRef>,
     actions: VecDeque<UiAction>,
+    delayed_show: Option<Instant>,
     ready: bool,
     failed: bool,
 }
@@ -524,6 +526,7 @@ impl Ui {
             self.view_activity = current;
             self.edit_text = None;
             self.input_method = None;
+            self.delayed_show = None;
             self.ready = false;
         }
     }
@@ -553,6 +556,7 @@ impl Ui {
         env: &mut JNIEnv<'_>,
         purpose: Purpose,
     ) -> Result<(), jni::errors::Error> {
+        self.delayed_show = None;
         self.ensure_view(env)?;
 
         if self.edit_text.is_none() {
@@ -580,18 +584,38 @@ impl Ui {
             return;
         };
 
-        self.actions.push_back(UiAction::Show);
-
         // 150 ms: outlast the input-connection restart before showing again.
-        if let Err(error) = env.call_method(
-            edit_text.as_obj(),
-            "postDelayed",
-            "(Ljava/lang/Runnable;J)Z",
-            &[JValue::Object(runnable.as_obj()), JValue::Long(150)],
-        ) {
-            log::warn!(
-                "Android input: cannot schedule the input restart: {error}"
-            );
+        let delay = Duration::from_millis(150);
+        let scheduled = env
+            .call_method(
+                edit_text.as_obj(),
+                "postDelayed",
+                "(Ljava/lang/Runnable;J)Z",
+                &[
+                    JValue::Object(runnable.as_obj()),
+                    JValue::Long(delay.as_millis() as i64),
+                ],
+            )
+            .and_then(|value| value.z());
+
+        match scheduled {
+            Ok(true) => {
+                self.delayed_show = Some(Instant::now() + delay);
+            }
+            Ok(false) => {
+                log::warn!(
+                    "Android input: postDelayed refused the input restart"
+                );
+            }
+            Err(error) => {
+                crate::android::jni::clear_exception(
+                    env,
+                    "ImeBridge.postDelayed",
+                );
+                log::warn!(
+                    "Android input: cannot schedule the input restart: {error}"
+                );
+            }
         }
     }
 
@@ -613,6 +637,7 @@ impl Ui {
         &mut self,
         env: &mut JNIEnv<'_>,
     ) -> Result<(), jni::errors::Error> {
+        self.delayed_show = None;
         self.hide(env)?;
         self.reset_text(env)?;
         self.ready = false;
@@ -842,10 +867,21 @@ unsafe extern "system" fn native_run(mut env: JNIEnv<'_>, _class: JClass<'_>) {
             return;
         };
 
-        match slot.as_mut() {
-            Some(ui) => ui.actions.drain(..).collect(),
-            None => return,
+        let Some(ui) = slot.as_mut() else {
+            return;
+        };
+
+        let mut actions = Vec::new();
+        let now = Instant::now();
+
+        if ui.delayed_show.is_some_and(|ready_at| now >= ready_at) {
+            ui.delayed_show = None;
+            actions.push(UiAction::Show);
         }
+
+        actions.extend(ui.actions.drain(..));
+
+        actions
     };
 
     for action in actions {
